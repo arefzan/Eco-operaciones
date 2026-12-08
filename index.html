@@ -198,8 +198,7 @@ function renderVigilante() {
       <datalist id="dlcli"></datalist>
     </div>
     <div class="card">
-      <label>Monto de la nota</label>
-      <div class="seg" id="vmon" style="margin-bottom:8px"><button type="button" data-m="USD" class="on">$ Dólares</button><button type="button" data-m="Bs">Bs Bolívares</button></div>
+      <label>Monto de la nota en dólares ($)</label>
       <input id="vmonto" inputmode="decimal" placeholder="Ej: 245,50" required>
     </div>
     <div class="card">
@@ -243,12 +242,6 @@ function renderVigilante() {
       }
       $('#vnotainfo').innerHTML = h;
     }, 450);
-  });
-
-  // moneda
-  document.querySelectorAll('#vmon button').forEach(b => b.onclick = () => {
-    form.moneda = b.dataset.m;
-    document.querySelectorAll('#vmon button').forEach(x => x.classList.toggle('on', x === b));
   });
 
   // entrega
@@ -582,9 +575,9 @@ async function pintarResumen() {
     (porCli[d.cliente] = porCli[d.cliente] || []).push(d);
   });
   const t = totales(data);
-  const celdas = arr => { const x = totales(arr); return `<td class="num">${arr.length}</td><td class="num">${fmtMonto(x.USD, 'USD')}</td><td class="num">${fmtMonto(x.Bs, 'Bs')}</td>`; };
-  const pie = `<td class="num">${data.length}</td><td class="num">${fmtMonto(t.USD, 'USD')}</td><td class="num">${fmtMonto(t.Bs, 'Bs')}</td>`;
-  const tabla = (titulo, col, rows) => `<div class="card"><h2>${titulo}</h2><div class="xl"><table><thead><tr><th>${col}</th><th class="num">Salidas</th><th class="num">Dólares</th><th class="num">Bolívares</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Total</td>${pie}</tr></tfoot></table></div></div>`;
+  const celdas = arr => `<td class="num">${arr.length}</td><td class="num">${fmtMonto(totales(arr).USD, 'USD')}</td>`;
+  const pie = `<td class="num">${data.length}</td><td class="num">${fmtMonto(t.USD, 'USD')}</td>`;
+  const tabla = (titulo, col, rows) => `<div class="card"><h2>${titulo}</h2><div class="xl"><table><thead><tr><th>${col}</th><th class="num">Salidas</th><th class="num">Monto $</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Total</td>${pie}</tr></tfoot></table></div></div>`;
   el.className = '';
   el.innerHTML = !data.length ? '<div class="card muted">No hay salidas en estas fechas.</div>' :
     tabla('Por día', 'Día', Object.keys(porDia).sort().map(k => `<tr><td>${fmtDia(k + 'T12:00:00-04:00')}</td>${celdas(porDia[k])}</tr>`).join('')) +
