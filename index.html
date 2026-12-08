@@ -331,7 +331,7 @@ async function showAdmin() {
   app.innerHTML = header('Administración · ' + me.nombre) + `<main id="am"></main>
   <nav class="tabs">
     <button data-t="salidas"><b>📋</b>Salidas</button>
-    <button data-t="faltan"><b>🔎</b>Faltan</button>
+    <button data-t="faltan"><b>🔢</b>Notas</button>
     <button data-t="resumen"><b>📊</b>Resumen</button>
     <button data-t="registrar"><b>➕</b>Registrar</button>
     <button data-t="ajustes"><b>⚙️</b>Ajustes</button>
@@ -436,6 +436,7 @@ async function pintarSalidas() {
   });
 }
 
+const refrescar = () => tab === 'faltan' ? verFaltantes() : pintarSalidas();
 async function verSalida(d) {
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = `<div class="box">
@@ -471,7 +472,7 @@ async function verSalida(d) {
   const revisar = async est => {
     const { error } = await sb.rpc('ed_revisar', { p_id: d.id, p_estado: est, p_nota: m.querySelector('#mnota').value });
     if (error) return toast(errMsg(error));
-    cerrar(); toast(est === 'confirmado' ? 'Confirmada ✔' : est === 'error' ? 'Marcada con error' : 'Vuelve a por revisar'); pintarSalidas();
+    cerrar(); toast(est === 'confirmado' ? 'Confirmada ✔' : est === 'error' ? 'Marcada con error' : 'Vuelve a por revisar'); refrescar();
   };
   m.querySelector('#mok').onclick = () => revisar('confirmado');
   m.querySelector('#merr').onclick = () => { if (!m.querySelector('#mnota').value.trim()) { m.querySelector('#mnota').focus(); return toast('Escribe qué estuvo mal'); } revisar('error'); };
@@ -481,21 +482,22 @@ async function verSalida(d) {
     const { error } = await sb.rpc('ed_borrar', { p_id: d.id });
     if (error) return toast(errMsg(error));
     if (d.foto) sb.storage.from(BUCKET).remove([d.foto]);
-    cerrar(); toast('Borrado'); pintarSalidas();
+    cerrar(); toast('Borrado'); refrescar();
   };
 }
 
 // ----- Faltan -----
 async function tabFaltan() {
-  $('#am').innerHTML = `<div class="card"><h2>Notas sin salida</h2>
-    <p class="muted">Pon desde qué número de nota empezaste a usar el sistema. Te muestro los números que todavía no han salido por el portón.</p>
-    <div class="row"><div><label>Desde nota</label><input id="nd" inputmode="numeric"></div><div><label>Hasta nota</label><input id="nh" inputmode="numeric" placeholder="La última registrada"></div></div>
-    <p><button class="btn" id="nbtn">Ver faltantes</button></p></div>
+  $('#am').innerHTML = `<div class="card"><h2>Todas las notas en orden</h2>
+    <div class="row"><div><label>Desde nota</label><input id="nd" inputmode="numeric"></div><div><label>Hasta nota</label><input id="nh" inputmode="numeric" placeholder="La última"></div></div>
+    <div class="row" style="margin-top:10px"><select id="nf"><option value="todas">Todas</option><option value="falta">Solo las que no han salido</option><option value="salio">Solo las que salieron</option></select>
+    <button class="btn" id="nbtn" style="flex:0">Ver</button></div></div>
     <div id="nres"></div>`;
   const { data: cfg } = await sb.from('ed_config').select('valor').eq('clave', 'nota_inicial').maybeSingle();
   let desde = cfg?.valor;
   if (!desde) { const { data } = await sb.from('ed_despachos').select('nota').order('nota').limit(1); desde = data?.[0]?.nota; }
   $('#nbtn').onclick = verFaltantes;
+  $('#nf').onchange = verFaltantes;
   if (desde) { $('#nd').value = desde; verFaltantes(); }
   else $('#nres').innerHTML = '<div class="card muted">Todavía no hay salidas registradas.</div>';
 }
@@ -503,38 +505,64 @@ async function verFaltantes() {
   const el = $('#nres');
   const desde = parseInt($('#nd').value, 10);
   if (!desde) { el.innerHTML = '<div class="err">Escribe desde qué número de nota.</div>'; return; }
-  await sb.from('ed_config').upsert({ clave: 'nota_inicial', valor: desde });
+  sb.from('ed_config').upsert({ clave: 'nota_inicial', valor: desde });
   let hasta = parseInt($('#nh').value, 10);
   if (!hasta) {
     const { data } = await sb.from('ed_despachos').select('nota').order('nota', { ascending: false }).limit(1);
-    hasta = data?.[0]?.nota || desde;
+    hasta = Math.max(data?.[0]?.nota || desde, desde);
   }
   if (hasta < desde) { el.innerHTML = '<div class="err">El “hasta” es menor que el “desde”.</div>'; return; }
-  if (hasta - desde > 20000) { el.innerHTML = '<div class="err">Rango muy grande (máx. 20.000 notas).</div>'; return; }
-  el.innerHTML = '<div class="muted">Calculando…</div>';
-  const [{ data: falt, error }, { data: anul }, { data: multi }] = await Promise.all([
-    sb.rpc('ed_faltantes', { p_desde: desde, p_hasta: hasta }),
-    sb.from('ed_notas_anuladas').select('*').gte('nota', desde).lte('nota', hasta).order('nota'),
-    sb.from('ed_despachos').select('nota').gte('nota', desde).lte('nota', hasta)
+  if (hasta - desde > 5000) { el.innerHTML = '<div class="err">Máximo 5.000 notas a la vez. Ajusta el rango.</div>'; return; }
+  el.innerHTML = '<div class="muted">Cargando…</div>';
+  const [{ data: sal, error }, { data: anul }] = await Promise.all([
+    sb.from('ed_despachos').select('*').gte('nota', desde).lte('nota', hasta).order('created_at').limit(10000),
+    sb.from('ed_notas_anuladas').select('*').gte('nota', desde).lte('nota', hasta)
   ]);
   if (error) { el.innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
-  const cuenta = {}; (multi || []).forEach(r => cuenta[r.nota] = (cuenta[r.nota] || 0) + 1);
-  const varias = Object.entries(cuenta).filter(([, c]) => c > 1);
-  el.innerHTML = `<div class="card"><h2>${falt.length ? `Faltan ${falt.length} nota(s)` : '✅ No falta ninguna'}</h2>
-    <p class="muted">Del ${desde} al ${hasta}. Si una nota se anuló o no lleva despacho, márcala para que no salga aquí.</p>
-    <div class="chips">${falt.map(n => `<span class="chip">${n}<button data-an="${n}">Anular</button></span>`).join('')}</div></div>
-    ${varias.length ? `<div class="card"><h2>Notas con varias salidas</h2><p class="muted">Salieron en más de una parte. Revisa que no estén repetidas.</p>
-      <div class="chips">${varias.map(([n, c]) => `<span class="chip">${n} · ${c} salidas</span>`).join('')}</div></div>` : ''}
-    ${anul?.length ? `<div class="card"><h2>Anuladas</h2><div class="chips">${anul.map(a => `<span class="chip" title="${esc(a.motivo || '')}">${a.nota}${a.motivo ? ' · ' + esc(a.motivo) : ''}<button data-qa="${a.nota}">Quitar</button></span>`).join('')}</div></div>` : ''}`;
-  el.querySelectorAll('[data-an]').forEach(b => b.onclick = async () => {
-    const motivo = prompt(`Motivo para anular la nota ${b.dataset.an} (opcional):`, 'Anulada');
+  filas = sal;
+  const porNota = {}; sal.forEach(d => (porNota[d.nota] = porNota[d.nota] || []).push(d));
+  const anulMap = {}; (anul || []).forEach(a => anulMap[a.nota] = a);
+  const filtro = $('#nf').value;
+  let nSal = 0, nFal = 0, nAnu = 0, rows = '';
+  for (let n = desde; n <= hasta; n++) {
+    const ds = porNota[n];
+    if (ds) {
+      nSal++;
+      if (filtro === 'falta') continue;
+      ds.forEach((d, i) => rows += `<tr data-id="${d.id}"><td class="num"><b>${n}</b>${ds.length > 1 ? ` <span class="muted">(${i + 1}/${ds.length})</span>` : ''}</td>
+        <td><span class="pill p-confirmado">Salió</span></td><td>${esc(d.cliente)}</td><td class="num">${fmtMonto(d.monto, d.moneda)}</td>
+        <td>${fmtFecha(d.created_at)}</td><td>${ENTREGA[d.entrega]} · ${esc(d.recibido_por)}</td><td><span class="pill p-${d.estado}">${ESTADO[d.estado]}</span></td></tr>`);
+    } else if (anulMap[n]) {
+      nAnu++;
+      if (filtro !== 'todas') continue;
+      rows += `<tr class="anu" data-n="${n}" style="color:var(--m)"><td class="num">${n}</td><td><span class="pill" style="background:#f2f4f7">Anulada</span></td><td colspan="5">${esc(anulMap[n].motivo || '')} · toca para quitar la anulación</td></tr>`;
+    } else {
+      nFal++;
+      if (filtro === 'salio') continue;
+      rows += `<tr class="salto" data-n="${n}" style="background:var(--r2);color:var(--r)"><td class="num"><b>${n}</b></td><td><span class="pill p-error">No ha salido</span></td><td colspan="5">Toca para anularla si no lleva despacho</td></tr>`;
+    }
+  }
+  el.innerHTML = `
+    <div class="row" style="margin-bottom:10px">
+      <div class="card" style="margin:0"><div class="muted">Salieron</div><b style="font-size:22px;color:var(--g)">${nSal}</b></div>
+      <div class="card" style="margin:0"><div class="muted">No han salido</div><b style="font-size:22px;color:${nFal ? 'var(--r)' : 'var(--g)'}">${nFal}</b></div>
+      <div class="card" style="margin:0"><div class="muted">Anuladas</div><b style="font-size:22px">${nAnu}</b></div>
+    </div>
+    ${rows ? `<div class="xl"><table>
+      <thead><tr><th class="num">Nota</th><th>¿Salió?</th><th>Cliente</th><th class="num">Monto</th><th>Fecha de salida</th><th>Entrega</th><th>Revisión</th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr><td colspan="3">Notas ${desde} a ${hasta} (${hasta - desde + 1})</td><td class="num">${totalesTxt(sal)}</td><td colspan="3"></td></tr></tfoot>
+    </table></div>` : '<div class="card muted">No hay notas con este filtro.</div>'}`;
+  el.querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => verSalida(filas.find(d => d.id === tr.dataset.id)));
+  el.querySelectorAll('tr.salto').forEach(tr => tr.onclick = async () => {
+    const motivo = prompt(`La nota ${tr.dataset.n} no ha salido.\nSi se anuló o no lleva despacho, escribe el motivo y acepta:`, 'Anulada');
     if (motivo === null) return;
-    const { error } = await sb.from('ed_notas_anuladas').upsert({ nota: +b.dataset.an, motivo: motivo.trim() || null });
-    if (error) return toast(errMsg(error));
-    verFaltantes();
+    const { error } = await sb.from('ed_notas_anuladas').upsert({ nota: +tr.dataset.n, motivo: motivo.trim() || null });
+    if (error) return toast(errMsg(error)); verFaltantes();
   });
-  el.querySelectorAll('[data-qa]').forEach(b => b.onclick = async () => {
-    await sb.from('ed_notas_anuladas').delete().eq('nota', +b.dataset.qa); verFaltantes();
+  el.querySelectorAll('tr.anu').forEach(tr => tr.onclick = async () => {
+    if (!confirm(`¿Quitar la anulación de la nota ${tr.dataset.n}?`)) return;
+    await sb.from('ed_notas_anuladas').delete().eq('nota', +tr.dataset.n); verFaltantes();
   });
 }
 
