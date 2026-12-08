@@ -284,6 +284,7 @@ function editarNota(n, despues) {
 
 // ---------- DESPACHAR (vigilante y admin) ----------
 let form = null;
+const DELIVERY = ['José', 'Abelardo'];
 function nuevoForm() { form = { id: uuid(), entrega: null, foto: null, fotoURL: null }; }
 async function showVigilante() { nuevoForm(); renderVigilante(); }
 function paso(n, txt) { return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="background:var(--v);color:#fff;border-radius:99px;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:14px">${n}</span><b>${txt}</b></div>`; }
@@ -311,7 +312,7 @@ function renderVigilante() {
       ${paso(3, '¿Quién se la lleva?')}
       <div class="seg"><button type="button" data-e="delivery">🚚 Delivery</button><button type="button" data-e="retiro">🙋 Vino a retirar</button></div>
       <div id="vchips" class="chips" style="margin-top:12px"></div>
-      <input id="vrec" placeholder="Nombre de quien se la lleva" style="margin-top:8px" required>
+      <input id="vrec" placeholder="Primero toca Delivery o Vino a retirar" style="margin-top:8px" required>
       <details style="margin-top:10px"><summary class="muted">Agregar observación (opcional)</summary>
         <textarea id="vobs" placeholder="Placa, cédula, algo que notar…" style="margin-top:8px"></textarea></details>
     </div>
@@ -321,12 +322,6 @@ function renderVigilante() {
   <div class="card" style="margin-top:14px"><h2>${me.rol === 'admin' ? 'Despachos de hoy' : 'Mis despachos de hoy'}</h2><div id="vhoy" class="muted">Cargando…</div></div>`);
 
   sb.rpc('ed_clientes').then(({ data }) => { const d = $('#dlcli'); if (d) d.innerHTML = (data || []).map(c => `<option value="${esc(c)}">`).join(''); });
-  sb.rpc('ed_recibidores').then(({ data }) => {
-    const el = $('#vchips'); if (!el || !data?.length) return;
-    el.innerHTML = data.map(n => `<button type="button" class="chip" data-rec="${esc(n)}" style="border:1px solid var(--b)">${esc(n)}</button>`).join('');
-    el.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => { $('#vrec').value = b.dataset.rec; el.querySelectorAll('[data-rec]').forEach(x => x.style.borderColor = x === b ? 'var(--v)' : 'var(--b)'); });
-  });
-
   let tNota;
   $('#vnota').addEventListener('input', () => {
     clearTimeout(tNota);
@@ -349,8 +344,22 @@ function renderVigilante() {
   document.querySelectorAll('.seg button[data-e]').forEach(b => b.onclick = () => {
     form.entrega = b.dataset.e;
     document.querySelectorAll('.seg button[data-e]').forEach(x => x.classList.toggle('on', x === b));
-    $('#vrec').placeholder = form.entrega === 'delivery' ? 'Nombre del chofer / delivery' : 'Nombre de quien vino a retirar';
+    const chips = $('#vchips');
+    if (form.entrega === 'delivery') {
+      chips.innerHTML = DELIVERY.map(n => `<button type="button" class="chip" data-rec="${esc(n)}" style="border:2px solid var(--b);font-size:17px;padding:10px 18px">${esc(n)}</button>`).join('');
+      chips.querySelectorAll('[data-rec]').forEach(x => x.onclick = () => { $('#vrec').value = x.dataset.rec; marcar(); });
+      $('#vrec').value = DELIVERY.includes($('#vrec').value) ? $('#vrec').value : '';
+      $('#vrec').placeholder = 'Toca José o Abelardo, o escribe otro nombre';
+    } else {
+      chips.innerHTML = '';
+      if (DELIVERY.includes($('#vrec').value)) $('#vrec').value = '';
+      $('#vrec').placeholder = 'Nombre de quien vino a retirar';
+      $('#vrec').focus();
+    }
+    marcar();
   });
+  const marcar = () => document.querySelectorAll('#vchips [data-rec]').forEach(x => x.style.borderColor = x.dataset.rec === $('#vrec').value ? 'var(--v)' : 'var(--b)');
+  $('#vrec').addEventListener('input', marcar);
   $('#vfotobtn').onclick = () => $('#vfoto').click();
   $('#vfoto').onchange = async () => {
     const f = $('#vfoto').files[0]; if (!f) return;
