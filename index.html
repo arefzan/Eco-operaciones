@@ -648,11 +648,26 @@ async function cargarUsuarios() {
     const { error } = await sb.from('ed_usuarios').update({ activo: !quitar }).eq('user_id', b.dataset.us);
     if (error) return toast(errMsg(error)); cargarUsuarios();
   });
-  el.querySelectorAll('[data-pw]').forEach(b => b.onclick = async () => {
-    const p = prompt(`Nueva clave para ${b.dataset.n} (mínimo 6):`);
-    if (p === null) return; if (p.length < 6) return toast('Mínimo 6 caracteres');
-    const { error } = await sb.rpc('ed_cambiar_clave', { p_user: b.dataset.pw, p_clave: p });
-    if (error) return toast(errMsg(error)); toast(`Clave de ${b.dataset.n} cambiada ✔`);
+  el.querySelectorAll('[data-pw]').forEach(b => b.onclick = () => {
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = `<div class="box"><h2>Nueva clave para ${esc(b.dataset.n)}</h2>
+      <input id="ncp" autocomplete="off" autocapitalize="none" placeholder="Mínimo 6 caracteres">
+      <div id="ncperr"></div>
+      <div class="row" style="margin-top:12px"><button class="btn sec" id="ncpx">Cancelar</button><button class="btn" id="ncpok">Guardar clave</button></div></div>`;
+    document.body.appendChild(m);
+    const cerrar = () => m.remove();
+    m.onclick = e => { if (e.target === m) cerrar(); };
+    m.querySelector('#ncpx').onclick = cerrar;
+    m.querySelector('#ncp').focus();
+    m.querySelector('#ncpok').onclick = async () => {
+      const p = m.querySelector('#ncp').value;
+      if (p.length < 6) { m.querySelector('#ncperr').innerHTML = '<div class="err">Mínimo 6 caracteres.</div>'; return; }
+      m.querySelector('#ncpok').disabled = true;
+      const { error } = await sb.rpc('ed_cambiar_clave', { p_user: b.dataset.pw, p_clave: p });
+      if (error) { m.querySelector('#ncpok').disabled = false; m.querySelector('#ncperr').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+      m.querySelector('.box').innerHTML = `<h2>✔ Clave cambiada</h2><div class="ok">Usuario: <b>${esc(b.dataset.n)}</b><br>Clave nueva: <b>${esc(p)}</b></div><p><button class="btn big" id="ncpfin">Listo</button></p>`;
+      m.querySelector('#ncpfin').onclick = cerrar;
+    };
   });
 }
 
