@@ -3,21 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f6b3f">
+<meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Operaciones Eco">
 <title>Operaciones Eco House</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230f6b3f'/><path d='M14 40h26V22H14zM40 28h7l5 6v6H40z' fill='white'/><circle cx='22' cy='44' r='4' fill='white'/><circle cx='45' cy='44' r='4' fill='white'/></svg>">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
-:root{--v:#0f6b3f;--v2:#e7f4ec;--r:#b42318;--r2:#fdecea;--a:#b54708;--a2:#fef3e2;--t:#1d2433;--m:#667085;--b:#d0d5dd;--bg:#f4f6f8;--w:#fff}
+:root{--v:#0b1d5e;--v2:#e8edf8;--g:#3f8a1f;--g2:#edf6e6;--r:#b42318;--r2:#fdecea;--a:#b54708;--a2:#fef3e2;--t:#1d2433;--m:#667085;--b:#d0d5dd;--bg:#f4f6f8;--w:#fff}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--t);font-size:16px;-webkit-text-size-adjust:100%}
-header{background:var(--v);color:#fff;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
-header h1{font-size:17px;margin:0;flex:1}
+header{background:#fff;color:var(--v);border-bottom:1px solid var(--b);padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header h1{font-size:16px;margin:0;flex:1;line-height:1.2}
+header img{height:38px}
 header small{opacity:.85;font-size:13px}
-header button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:8px;padding:7px 10px;font-size:14px}
+header button{background:var(--v2);color:var(--v);border:0;border-radius:8px;padding:7px 10px;font-size:14px}
 main{max-width:1100px;margin:0 auto;padding:14px 12px 90px}
 .card{background:var(--w);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(16,24,40,.06)}
 label{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}
@@ -44,7 +45,7 @@ textarea{min-height:60px;resize:vertical}
 .tot{display:flex;justify-content:space-between;font-weight:700;padding-top:10px;font-size:17px}
 .warn{background:var(--a2);color:var(--a);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:8px}
 .err{background:var(--r2);color:var(--r);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:8px}
-.ok{background:var(--v2);color:var(--v);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:8px}
+.ok{background:var(--g2);color:var(--g);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:8px}
 .muted{color:var(--m);font-size:14px}
 .foto-prev{max-width:100%;max-height:260px;border-radius:10px;margin-top:8px;display:block}
 .hidden{display:none!important}
@@ -64,7 +65,7 @@ tbody tr{cursor:pointer}
 tbody tr:hover{background:#f9fafb}
 .pill{display:inline-block;padding:3px 8px;border-radius:99px;font-size:12px;font-weight:700}
 .p-pendiente{background:var(--a2);color:var(--a)}
-.p-confirmado{background:var(--v2);color:var(--v)}
+.p-confirmado{background:var(--g2);color:var(--g)}
 .p-error{background:var(--r2);color:var(--r)}
 .wrap{white-space:normal;min-width:180px}
 .modal{position:fixed;inset:0;background:rgba(16,24,40,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
@@ -80,7 +81,7 @@ h2{font-size:18px;margin:0 0 10px}
 h3{font-size:15px;margin:14px 0 8px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:#1d2433;color:#fff;padding:12px 16px;border-radius:10px;z-index:30;font-size:15px;max-width:90vw}
 .login{max-width:380px;margin:8vh auto 0}
-.logo{width:64px;height:64px;margin:0 auto 10px;display:block}
+.logo{width:220px;max-width:80%;margin:0 auto 6px;display:block}
 .center{text-align:center}
 .mini{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #eef0f3;font-size:15px}
 .mini:last-child{border-bottom:0}
@@ -109,6 +110,8 @@ const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xx
 const ENTREGA = { delivery: 'Delivery', retiro: 'Retiró el cliente' };
 const ESTADO = { pendiente: 'Por revisar', confirmado: 'Confirmado', error: 'Con error' };
 const itemsTxt = it => (it || []).map(x => `${x.cajas} ${x.producto}`).join(', ');
+const fmtMonto = (m, mon) => m == null ? '—' : (mon === 'Bs' ? 'Bs ' : '$') + Number(m).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const leerMonto = v => { v = String(v || '').trim().replace(/\s/g, ''); if (!v) return NaN; if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.'); else if ((v.match(/\./g) || []).length > 1 || /^\d{1,3}\.\d{3}$/.test(v)) v = v.replace(/\./g, ''); return Number(v); };
 function toast(msg, ms = 2600) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), ms); }
 function errMsg(e) { const m = e?.message || String(e); if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Sin conexión. Revisa el internet e intenta de nuevo.'; if (/Invalid login/i.test(m)) return 'Usuario o clave incorrectos.'; return m; }
 
@@ -127,8 +130,8 @@ async function start() {
 
 function showLogin(msg) {
   app.innerHTML = `<main><div class="card login">
-    <svg class="logo" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0f6b3f"/><path d="M14 40h26V22H14zM40 28h7l5 6v6H40z" fill="#fff"/><circle cx="22" cy="44" r="4" fill="#fff"/><circle cx="45" cy="44" r="4" fill="#fff"/></svg>
-    <h2 class="center">Operaciones Eco House</h2><p class="center muted" style="margin-top:-4px">Despacho</p>
+    <img class="logo" src="logo.png" alt="Eco House Anzoátegui">
+    <p class="center muted" style="margin:0 0 6px;font-weight:600">Operaciones · Despacho</p>
     <form id="fl">
       <label>Usuario</label><input id="lu" autocomplete="username" autocapitalize="none" required>
       <label>Clave</label><input id="lp" type="password" autocomplete="current-password" required>
@@ -149,7 +152,7 @@ function showLogin(msg) {
 async function salir() { if (!confirm('¿Cerrar sesión?')) return; await sb.auth.signOut(); me = null; showLogin(); }
 
 function header(sub) {
-  return `<header><h1>Operaciones Eco House<br><small>${esc(sub)}</small></h1><button onclick="salir()">Salir</button></header>`;
+  return `<header><img src="icon.png" alt=""><h1>Operaciones Eco House<br><small>${esc(sub)}</small></h1><button onclick="salir()">Salir</button></header>`;
 }
 
 // ---------- Foto ----------
@@ -171,7 +174,7 @@ async function urlFoto(path) {
 // ---------- VIGILANTE ----------
 let productos = [];
 let form = null;
-function nuevoForm() { form = { id: uuid(), cant: {}, otros: [], entrega: null, foto: null, fotoURL: null }; }
+function nuevoForm() { form = { id: uuid(), moneda: 'USD', entrega: null, foto: null, fotoURL: null }; }
 
 async function cargarProductos() {
   const { data } = await sb.from('ed_productos').select('id,nombre,orden,activo').order('orden').order('nombre');
@@ -180,12 +183,10 @@ async function cargarProductos() {
 
 async function showVigilante() {
   nuevoForm();
-  await cargarProductos();
   renderVigilante();
 }
 
 function renderVigilante() {
-  const activos = productos.filter(p => p.activo);
   const body = `
   <form id="fv" autocomplete="off">
     <div class="card">
@@ -197,14 +198,9 @@ function renderVigilante() {
       <datalist id="dlcli"></datalist>
     </div>
     <div class="card">
-      <h2>¿Qué sale? <span class="muted">(cajas)</span></h2>
-      <div id="vprods">${activos.map(p => `
-        <div class="prod" data-p="${esc(p.nombre)}"><div class="n">${esc(p.nombre)}</div>
-        <div class="qty"><button type="button" data-d="-1">−</button><input inputmode="numeric" pattern="[0-9]*" value=""><button type="button" data-d="1">+</button></div></div>`).join('')}
-      </div>
-      <div id="votros"></div>
-      <button type="button" class="btn sec sm" id="vaddotro" style="margin-top:8px">+ Otro producto</button>
-      <div class="tot"><span>Total cajas</span><span id="vtot">0</span></div>
+      <label>Monto de la nota</label>
+      <div class="seg" id="vmon" style="margin-bottom:8px"><button type="button" data-m="USD" class="on">$ Dólares</button><button type="button" data-m="Bs">Bs Bolívares</button></div>
+      <input id="vmonto" inputmode="decimal" placeholder="Ej: 245,50" required>
     </div>
     <div class="card">
       <label>¿Cómo sale?</label>
@@ -249,26 +245,16 @@ function renderVigilante() {
     }, 450);
   });
 
-  // cantidades
-  $('#vprods').addEventListener('click', e => {
-    const b = e.target.closest('button[data-d]'); if (!b) return;
-    const inp = b.parentElement.querySelector('input');
-    inp.value = Math.max(0, (parseInt(inp.value, 10) || 0) + parseInt(b.dataset.d, 10)) || '';
-    actualizarTot();
+  // moneda
+  document.querySelectorAll('#vmon button').forEach(b => b.onclick = () => {
+    form.moneda = b.dataset.m;
+    document.querySelectorAll('#vmon button').forEach(x => x.classList.toggle('on', x === b));
   });
-  $('#vprods').addEventListener('input', actualizarTot);
-  $('#vaddotro').onclick = () => {
-    const d = document.createElement('div'); d.className = 'prod otro';
-    d.innerHTML = `<input class="n" placeholder="Producto" style="font-size:15px"><div class="qty"><input inputmode="numeric" pattern="[0-9]*" placeholder="0"><button type="button" title="Quitar">✕</button></div>`;
-    d.querySelector('button').onclick = () => { d.remove(); actualizarTot(); };
-    d.addEventListener('input', actualizarTot);
-    $('#votros').appendChild(d); d.querySelector('input').focus();
-  };
 
   // entrega
-  document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.seg button[data-e]').forEach(b => b.onclick = () => {
     form.entrega = b.dataset.e;
-    document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.seg button[data-e]').forEach(x => x.classList.toggle('on', x === b));
     $('#vreclbl').textContent = form.entrega === 'delivery' ? '¿Quién se lo llevó? (chofer / delivery)' : '¿Quién vino a retirar?';
   });
 
@@ -290,39 +276,21 @@ function renderVigilante() {
   cargarHoy();
 }
 
-function leerItems() {
-  const items = [];
-  document.querySelectorAll('#vprods .prod').forEach(r => {
-    const c = parseInt(r.querySelector('input').value, 10) || 0;
-    r.classList.toggle('has', c > 0);
-    if (c > 0) items.push({ producto: r.dataset.p, cajas: c });
-  });
-  document.querySelectorAll('#votros .prod').forEach(r => {
-    const [n, q] = r.querySelectorAll('input');
-    const c = parseInt(q.value, 10) || 0;
-    if (c > 0 && n.value.trim()) items.push({ producto: n.value.trim(), cajas: c });
-  });
-  return items;
-}
-function actualizarTot() { $('#vtot').textContent = leerItems().reduce((s, x) => s + x.cajas, 0); }
-
 async function guardarSalida(e) {
   e.preventDefault();
   const err = m => { $('#verr').innerHTML = `<div class="err">${esc(m)}</div>`; $('#verr').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   $('#verr').innerHTML = '';
   const nota = parseInt($('#vnota').value, 10);
   const cliente = $('#vcli').value.trim();
-  const items = leerItems();
+  const monto = leerMonto($('#vmonto').value);
   const rec = $('#vrec').value.trim();
   if (!nota) return err('Escribe el número de nota.');
   if (!cliente) return err('Escribe el cliente.');
-  if (!items.length) return err('Indica al menos un producto con sus cajas.');
-  if (document.querySelectorAll('#votros .prod').length && [...document.querySelectorAll('#votros .prod')].some(r => { const [n, q] = r.querySelectorAll('input'); return (parseInt(q.value, 10) > 0) !== !!n.value.trim(); })) return err('En "Otro producto" falta el nombre o las cajas.');
+  if (!(monto > 0)) return err('Escribe el monto de la nota.');
   if (!form.entrega) return err('Indica si es delivery o si vino a retirar.');
   if (!rec) return err('Escribe a quién se le entregó.');
   if (!form.foto) return err('Toma la foto de la nota.');
-  const total = items.reduce((s, x) => s + x.cajas, 0);
-  if (!confirm(`¿Registrar salida?\n\nNota ${nota} · ${cliente}\n${items.map(x => `• ${x.cajas} cajas ${x.producto}`).join('\n')}\nTotal: ${total} cajas\n${ENTREGA[form.entrega]} · ${rec}`)) return;
+  if (!confirm(`¿Registrar salida?\n\nNota ${nota} · ${cliente}\nMonto: ${fmtMonto(monto, form.moneda)}\n${ENTREGA[form.entrega]} · ${rec}`)) return;
 
   const btn = $('#vguardar'); btn.disabled = true; btn.textContent = 'Subiendo foto…';
   try {
@@ -330,7 +298,7 @@ async function guardarSalida(e) {
     const up = await sb.storage.from(BUCKET).upload(path, form.foto, { contentType: 'image/jpeg', upsert: false });
     if (up.error && !/exists|Duplicate/i.test(up.error.message)) throw up.error;
     btn.textContent = 'Guardando…';
-    const { error } = await sb.rpc('ed_registrar', { p_id: form.id, p_nota: nota, p_cliente: cliente, p_items: items, p_entrega: form.entrega, p_recibido: rec, p_obs: $('#vobs').value, p_foto: path });
+    const { error } = await sb.rpc('ed_registrar', { p_id: form.id, p_nota: nota, p_cliente: cliente, p_monto: monto, p_moneda: form.moneda, p_entrega: form.entrega, p_recibido: rec, p_obs: $('#vobs').value, p_foto: path });
     if (error) throw error;
     toast(`✅ Salida de la nota ${nota} registrada`);
     nuevoForm(); renderVigilante(); window.scrollTo(0, 0);
@@ -341,15 +309,18 @@ async function guardarSalida(e) {
 }
 
 async function cargarHoy() {
-  const { data, error } = await sb.from('ed_despachos').select('nota,cliente,total_cajas,entrega,recibido_por,created_at,items')
+  const { data, error } = await sb.from('ed_despachos').select('nota,cliente,monto,moneda,entrega,recibido_por,created_at')
     .eq('registrado_por', me.user_id).gte('created_at', desdeTS(hoyISO())).order('created_at', { ascending: false });
   const el = $('#vhoy'); if (!el) return;
   if (error) { el.textContent = errMsg(error); return; }
   if (!data.length) { el.textContent = 'Todavía no has registrado salidas hoy.'; return; }
   el.className = '';
-  el.innerHTML = data.map(d => `<div class="mini"><div><b>Nota ${d.nota}</b> · ${esc(d.cliente)}<br><span class="muted">${esc(itemsTxt(d.items))}</span></div><div style="text-align:right;white-space:nowrap"><b>${d.total_cajas} cj</b><br><span class="muted">${fmtFecha(d.created_at).split(',').pop()}</span></div></div>`).join('') +
-    `<div class="tot"><span>${data.length} salida(s)</span><span>${data.reduce((s, d) => s + d.total_cajas, 0)} cajas</span></div>`;
+  el.innerHTML = data.map(d => `<div class="mini"><div><b>Nota ${d.nota}</b> · ${esc(d.cliente)}<br><span class="muted">${ENTREGA[d.entrega]} · ${esc(d.recibido_por)}</span></div><div style="text-align:right;white-space:nowrap"><b>${fmtMonto(d.monto, d.moneda)}</b><br><span class="muted">${fmtFecha(d.created_at).split(',').pop()}</span></div></div>`).join('') +
+    `<div class="tot"><span>${data.length} salida(s)</span><span>${totalesTxt(data)}</span></div>`;
 }
+
+function totales(data) { const t = { USD: 0, Bs: 0 }; data.forEach(d => { if (d.monto != null) t[d.moneda] += Number(d.monto); }); return t; }
+function totalesTxt(data) { const t = totales(data); return [t.USD ? fmtMonto(t.USD, 'USD') : '', t.Bs ? fmtMonto(t.Bs, 'Bs') : ''].filter(Boolean).join(' + ') || fmtMonto(0, 'USD'); }
 
 // ---------- ADMIN ----------
 let tab = 'salidas';
@@ -357,7 +328,6 @@ let filtros = { desde: inicioMesISO(), hasta: hoyISO(), estado: 'todos', q: '', 
 let filas = [];
 
 async function showAdmin() {
-  await cargarProductos();
   app.innerHTML = header('Administración · ' + me.nombre) + `<main id="am"></main>
   <nav class="tabs">
     <button data-t="salidas"><b>📋</b>Salidas</button>
@@ -417,7 +387,7 @@ async function pintarSalidas() {
   const pend = filas.filter(d => d.estado === 'pendiente').length;
   const filaSalida = d => `<tr data-id="${d.id}">
         <td>${fmtFecha(d.created_at)}</td><td class="num"><b>${d.nota}</b></td><td>${esc(d.cliente)}</td>
-        <td class="wrap">${esc(itemsTxt(d.items))}</td><td class="num">${d.total_cajas}</td>
+        <td class="num">${fmtMonto(d.monto, d.moneda)}</td>
         <td>${ENTREGA[d.entrega]}</td><td>${esc(d.recibido_por)}</td>
         <td><span class="pill p-${d.estado}">${ESTADO[d.estado]}</span></td></tr>`;
 
@@ -435,8 +405,8 @@ async function pintarSalidas() {
       const marcas = saltadas.map(n => ({ nota: n, tipo: 'falta' })).concat((anul || []).map(a => ({ nota: a.nota, tipo: 'anulada', motivo: a.motivo })));
       const todo = vis.map(d => ({ nota: d.nota, d })).concat(marcas).sort((a, b) => a.nota - b.nota);
       cuerpo = todo.map(x => x.d ? filaSalida(x.d) : x.tipo === 'falta'
-        ? `<tr class="salto" data-n="${x.nota}" style="background:var(--r2);color:var(--r)"><td>—</td><td class="num"><b>${x.nota}</b></td><td colspan="5"><b>⚠️ No ha salido</b> · toca para anularla si no lleva despacho</td><td><span class="pill p-error">Saltada</span></td></tr>`
-        : `<tr style="color:var(--m)"><td>—</td><td class="num">${x.nota}</td><td colspan="5">Anulada${x.motivo ? ' · ' + esc(x.motivo) : ''}</td><td></td></tr>`).join('');
+        ? `<tr class="salto" data-n="${x.nota}" style="background:var(--r2);color:var(--r)"><td>—</td><td class="num"><b>${x.nota}</b></td><td colspan="4"><b>⚠️ No ha salido</b> · toca para anularla si no lleva despacho</td><td><span class="pill p-error">Saltada</span></td></tr>`
+        : `<tr style="color:var(--m)"><td>—</td><td class="num">${x.nota}</td><td colspan="4">Anulada${x.motivo ? ' · ' + esc(x.motivo) : ''}</td><td></td></tr>`).join('');
     }
   } else {
     vis.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
@@ -447,14 +417,14 @@ async function pintarSalidas() {
   el.innerHTML = `
     <div class="row" style="margin-bottom:10px">
       <div class="card" style="margin:0"><div class="muted">Salidas</div><b style="font-size:22px">${vis.length}</b></div>
-      <div class="card" style="margin:0"><div class="muted">Cajas</div><b style="font-size:22px">${vis.reduce((s, d) => s + d.total_cajas, 0)}</b></div>
+      <div class="card" style="margin:0"><div class="muted">Total</div><b style="font-size:18px">${totalesTxt(vis)}</b></div>
       <div class="card" style="margin:0"><div class="muted">Por revisar</div><b style="font-size:22px;color:${pend ? 'var(--a)' : 'var(--v)'}">${pend}</b></div>
       ${filtros.vista === 'nota' ? `<div class="card" style="margin:0"><div class="muted">Notas saltadas</div><b style="font-size:22px;color:${saltadas.length ? 'var(--r)' : 'var(--v)'}">${saltadas.length}</b></div>` : ''}
     </div>
     ${vis.length ? `<div class="xl"><table>
-      <thead><tr><th>Fecha</th><th class="num">Nota</th><th>Cliente</th><th>Productos</th><th class="num">Cajas</th><th>Entrega</th><th>Recibió</th><th>Estado</th></tr></thead>
+      <thead><tr><th>Fecha</th><th class="num">Nota</th><th>Cliente</th><th class="num">Monto</th><th>Entrega</th><th>Recibió</th><th>Estado</th></tr></thead>
       <tbody>${cuerpo}</tbody>
-      <tfoot><tr><td colspan="4">Total</td><td class="num">${vis.reduce((s, d) => s + d.total_cajas, 0)}</td><td colspan="3"></td></tr></tfoot>
+      <tfoot><tr><td colspan="3">Total (${vis.length} salidas)</td><td class="num">${totalesTxt(vis)}</td><td colspan="3"></td></tr></tfoot>
     </table></div><p class="muted">Toca una fila para ver la foto y confirmar.</p>` : '<div class="card muted">No hay salidas con estos filtros.</div>'}`;
   el.querySelectorAll('tbody tr[data-id]').forEach(tr => tr.onclick = () => verSalida(filas.find(d => d.id === tr.dataset.id)));
   el.querySelectorAll('tbody tr.salto').forEach(tr => tr.onclick = async () => {
@@ -473,18 +443,17 @@ async function verSalida(d) {
     <span class="pill p-${d.estado}">${ESTADO[d.estado]}</span>
     <dl class="kv" style="margin-top:12px">
       <dt>Cliente</dt><dd>${esc(d.cliente)}</dd>
+      <dt>Monto</dt><dd>${fmtMonto(d.monto, d.moneda)}</dd>
       <dt>Fecha</dt><dd>${fmtFecha(d.created_at)}</dd>
       <dt>Entrega</dt><dd>${ENTREGA[d.entrega]}</dd>
       <dt>Recibió</dt><dd>${esc(d.recibido_por)}</dd>
       <dt>Registró</dt><dd>${esc(d.registrado_nombre || '')}</dd>
       ${d.observacion ? `<dt>Obs.</dt><dd>${esc(d.observacion)}</dd>` : ''}
     </dl>
-    <h3>Productos</h3>
-    <table><tbody>${d.items.map(x => `<tr><td>${esc(x.producto)}</td><td class="num">${x.cajas} cj</td></tr>`).join('')}</tbody>
-    <tfoot><tr><td>Total</td><td class="num">${d.total_cajas} cj</td></tr></tfoot></table>
+    ${d.items?.length ? `<h3>Productos</h3><p>${esc(itemsTxt(d.items))}</p>` : ''}
     <h3>Foto de la nota</h3><div id="mfoto" class="muted">${d.foto ? 'Cargando foto…' : 'Sin foto'}</div>
     <h3>Conciliación</h3>
-    <textarea id="mnota" placeholder="Comentario (ej: faltó 1 caja de Pino)">${esc(d.revision_nota || '')}</textarea>
+    <textarea id="mnota" placeholder="Comentario (ej: el monto no coincide con la factura)">${esc(d.revision_nota || '')}</textarea>
     <div class="row" style="margin-top:10px">
       <button class="btn" id="mok">✔ Está correcto</button>
       <button class="btn red" id="merr">✖ Tiene error</button>
@@ -578,26 +547,20 @@ async function tabResumen() {
 async function pintarResumen() {
   const el = $('#rres');
   let data; try { data = await traerFilas(); } catch (e) { el.innerHTML = `<div class="err">${esc(errMsg(e))}</div>`; return; }
-  const porProd = {}, porDia = {}, porCli = {};
+  const porDia = {}, porCli = {};
   data.forEach(d => {
     const dia = new Date(d.created_at).toLocaleDateString('en-CA', { timeZone: TZ });
-    porDia[dia] = porDia[dia] || { n: 0, c: 0 }; porDia[dia].n++; porDia[dia].c += d.total_cajas;
-    porCli[d.cliente] = (porCli[d.cliente] || 0) + d.total_cajas;
-    d.items.forEach(x => porProd[x.producto] = (porProd[x.producto] || 0) + x.cajas);
+    (porDia[dia] = porDia[dia] || []).push(d);
+    (porCli[d.cliente] = porCli[d.cliente] || []).push(d);
   });
-  const total = data.reduce((s, d) => s + d.total_cajas, 0);
-  const tabla = (titulo, cab, rows, pie) => `<div class="card"><h2>${titulo}</h2><div class="xl"><table><thead><tr>${cab}</tr></thead><tbody>${rows}</tbody><tfoot><tr>${pie}</tr></tfoot></table></div></div>`;
+  const t = totales(data);
+  const celdas = arr => { const x = totales(arr); return `<td class="num">${arr.length}</td><td class="num">${fmtMonto(x.USD, 'USD')}</td><td class="num">${fmtMonto(x.Bs, 'Bs')}</td>`; };
+  const pie = `<td class="num">${data.length}</td><td class="num">${fmtMonto(t.USD, 'USD')}</td><td class="num">${fmtMonto(t.Bs, 'Bs')}</td>`;
+  const tabla = (titulo, col, rows) => `<div class="card"><h2>${titulo}</h2><div class="xl"><table><thead><tr><th>${col}</th><th class="num">Salidas</th><th class="num">Dólares</th><th class="num">Bolívares</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Total</td>${pie}</tr></tfoot></table></div></div>`;
   el.className = '';
   el.innerHTML = !data.length ? '<div class="card muted">No hay salidas en estas fechas.</div>' :
-    tabla('Cajas por producto', '<th>Producto</th><th class="num">Cajas</th>',
-      Object.entries(porProd).sort((a, b) => b[1] - a[1]).map(([p, c]) => `<tr><td>${esc(p)}</td><td class="num">${c}</td></tr>`).join(''),
-      `<td>Total</td><td class="num">${total}</td>`) +
-    tabla('Por día', '<th>Día</th><th class="num">Salidas</th><th class="num">Cajas</th>',
-      Object.keys(porDia).sort().map(k => `<tr><td>${fmtDia(k + 'T12:00:00-04:00')}</td><td class="num">${porDia[k].n}</td><td class="num">${porDia[k].c}</td></tr>`).join(''),
-      `<td>Total</td><td class="num">${data.length}</td><td class="num">${total}</td>`) +
-    tabla('Por cliente', '<th>Cliente</th><th class="num">Cajas</th>',
-      Object.entries(porCli).sort((a, b) => b[1] - a[1]).map(([p, c]) => `<tr><td>${esc(p)}</td><td class="num">${c}</td></tr>`).join(''),
-      `<td>Total</td><td class="num">${total}</td>`);
+    tabla('Por día', 'Día', Object.keys(porDia).sort().map(k => `<tr><td>${fmtDia(k + 'T12:00:00-04:00')}</td>${celdas(porDia[k])}</tr>`).join('')) +
+    tabla('Por cliente', 'Cliente', Object.entries(porCli).sort((a, b) => totales(b[1]).USD - totales(a[1]).USD).map(([c, arr]) => `<tr><td>${esc(c)}</td>${celdas(arr)}</tr>`).join(''));
 }
 
 // ----- Registrar (admin usa la misma pantalla del vigilante) -----
@@ -605,24 +568,11 @@ function tabRegistrar() { nuevoForm(); renderVigilante(); }
 
 // ----- Ajustes -----
 async function tabAjustes() {
-  await cargarProductos();
-  $('#am').innerHTML = `<div class="card"><h2>Productos</h2><p class="muted">Lo que el vigilante ve en la lista. Los que desactives ya no salen para elegir.</p>
-    <div id="plist">${productos.map(p => `<div class="prod"><div class="n" style="${p.activo ? '' : 'text-decoration:line-through;color:var(--m)'}">${esc(p.nombre)}</div>
-      <button class="btn sec sm" data-tg="${p.id}" data-a="${p.activo}">${p.activo ? 'Desactivar' : 'Activar'}</button></div>`).join('')}</div>
-    <div class="row" style="margin-top:10px"><input id="pnew" placeholder="Nuevo producto (ej: Desinfectante Lavanda)"><button class="btn" id="padd" style="flex:0">Agregar</button></div></div>
+  $('#am').innerHTML = `
     <div class="card"><h2>Cambiar mi clave</h2>
       <input id="cp1" type="password" placeholder="Nueva clave (mínimo 6)" autocomplete="new-password">
       <p><button class="btn" id="cpbtn">Guardar clave</button></p></div>
     <div class="card"><h2>Usuarios</h2><div id="ulist" class="muted">Cargando…</div></div>`;
-  document.querySelectorAll('[data-tg]').forEach(b => b.onclick = async () => {
-    const { error } = await sb.from('ed_productos').update({ activo: b.dataset.a !== 'true' }).eq('id', b.dataset.tg);
-    if (error) return toast(errMsg(error)); tabAjustes();
-  });
-  $('#padd').onclick = async () => {
-    const n = $('#pnew').value.trim(); if (!n) return;
-    const { error } = await sb.from('ed_productos').insert({ nombre: n, orden: (productos.at(-1)?.orden || 0) + 1 });
-    if (error) return toast(/duplicate/i.test(error.message) ? 'Ese producto ya existe' : errMsg(error)); tabAjustes();
-  };
   $('#cpbtn').onclick = async () => {
     const p = $('#cp1').value; if (p.length < 6) return toast('Mínimo 6 caracteres');
     const { error } = await sb.auth.updateUser({ password: p });
