@@ -315,15 +315,15 @@ function totales(data) { const t = { USD: 0, Bs: 0 }; data.forEach(d => { if (d.
 function totalesTxt(data) { const t = totales(data); return [t.USD ? fmtMonto(t.USD, 'USD') : '', t.Bs ? fmtMonto(t.Bs, 'Bs') : ''].filter(Boolean).join(' + ') || fmtMonto(0, 'USD'); }
 
 // ---------- ADMIN ----------
-let tab = 'salidas';
+let tab = 'faltan';
 let filtros = { desde: inicioMesISO(), hasta: hoyISO(), estado: 'todos', q: '', vista: 'nota' };
 let filas = [];
 
 async function showAdmin() {
   app.innerHTML = header('Administración · ' + me.nombre) + `<main id="am"></main>
   <nav class="tabs">
-    <button data-t="salidas"><b>📋</b>Salidas</button>
     <button data-t="faltan"><b>🔢</b>Notas</button>
+    <button data-t="salidas"><b>📋</b>Salidas</button>
     <button data-t="resumen"><b>📊</b>Resumen</button>
     <button data-t="registrar"><b>➕</b>Registrar</button>
     <button data-t="ajustes"><b>⚙️</b>Ajustes</button>
@@ -483,13 +483,15 @@ async function tabFaltan() {
   $('#am').innerHTML = `<div class="card"><h2>Todas las notas en orden</h2>
     <div class="row"><div><label>Desde nota</label><input id="nd" inputmode="numeric"></div><div><label>Hasta nota</label><input id="nh" inputmode="numeric" placeholder="La última"></div></div>
     <div class="row" style="margin-top:10px"><select id="nf"><option value="todas">Todas</option><option value="falta">Solo las que no han salido</option><option value="salio">Solo las que salieron</option></select>
-    <button class="btn" id="nbtn" style="flex:0">Ver</button></div></div>
+    <button class="btn" id="nbtn" style="flex:0">Ver</button></div>
+    <label>Buscar cliente</label><input id="nq" placeholder="Escribe parte del nombre (opcional)"></div>
     <div id="nres"></div>`;
   const { data: cfg } = await sb.from('ed_config').select('valor').eq('clave', 'nota_inicial').maybeSingle();
   let desde = cfg?.valor;
   if (!desde) { const { data } = await sb.from('ed_despachos').select('nota').order('nota').limit(1); desde = data?.[0]?.nota; }
   $('#nbtn').onclick = verFaltantes;
   $('#nf').onchange = verFaltantes;
+  let tq; $('#nq').oninput = () => { clearTimeout(tq); tq = setTimeout(verFaltantes, 300); };
   if (desde) { $('#nd').value = desde; verFaltantes(); }
   else $('#nres').innerHTML = '<div class="card muted">Todavía no hay salidas registradas.</div>';
 }
@@ -515,12 +517,16 @@ async function verFaltantes() {
   const porNota = {}; sal.forEach(d => (porNota[d.nota] = porNota[d.nota] || []).push(d));
   const anulMap = {}; (anul || []).forEach(a => anulMap[a.nota] = a);
   const filtro = $('#nf').value;
+  const q = ($('#nq')?.value || '').trim().toLowerCase();
+  const visibles = [];
   let nSal = 0, nFal = 0, nAnu = 0, rows = '';
   for (let n = desde; n <= hasta; n++) {
-    const ds = porNota[n];
-    if (ds) {
+    const ds = q ? (porNota[n] || []).filter(d => d.cliente.toLowerCase().includes(q)) : porNota[n];
+    if (q && !ds.length) continue;
+    if (ds && ds.length) {
       nSal++;
       if (filtro === 'falta') continue;
+      visibles.push(...ds);
       ds.forEach((d, i) => rows += `<tr data-id="${d.id}"><td class="num"><b>${n}</b>${ds.length > 1 ? ` <span class="muted">(${i + 1}/${ds.length})</span>` : ''}</td>
         <td><span class="pill p-confirmado">Salió</span></td><td>${esc(d.cliente)}</td><td class="num">${fmtMonto(d.monto, d.moneda)}</td>
         <td>${fmtFecha(d.created_at)}</td><td>${ENTREGA[d.entrega]} · ${esc(d.recibido_por)}</td><td><span class="pill p-${d.estado}">${ESTADO[d.estado]}</span></td></tr>`);
@@ -539,11 +545,12 @@ async function verFaltantes() {
       <div class="card" style="margin:0"><div class="muted">Salieron</div><b style="font-size:22px;color:var(--g)">${nSal}</b></div>
       <div class="card" style="margin:0"><div class="muted">No han salido</div><b style="font-size:22px;color:${nFal ? 'var(--r)' : 'var(--g)'}">${nFal}</b></div>
       <div class="card" style="margin:0"><div class="muted">Anuladas</div><b style="font-size:22px">${nAnu}</b></div>
+      <div class="card" style="margin:0"><div class="muted">Suma despachado</div><b style="font-size:20px">${fmtMonto(totales(visibles).USD, 'USD')}</b></div>
     </div>
     ${rows ? `<div class="xl"><table>
       <thead><tr><th class="num">Nota</th><th>¿Salió?</th><th>Cliente</th><th class="num">Monto</th><th>Fecha de salida</th><th>Entrega</th><th>Revisión</th></tr></thead>
       <tbody>${rows}</tbody>
-      <tfoot><tr><td colspan="3">Notas ${desde} a ${hasta} (${hasta - desde + 1})</td><td class="num">${totalesTxt(sal)}</td><td colspan="3"></td></tr></tfoot>
+      <tfoot><tr><td colspan="3">Suma: ${new Set(visibles.map(d => d.nota)).size} notas despachadas</td><td class="num">${fmtMonto(totales(visibles).USD, 'USD')}</td><td colspan="3"></td></tr></tfoot>
     </table></div>` : '<div class="card muted">No hay notas con este filtro.</div>'}`;
   el.querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => verSalida(filas.find(d => d.id === tr.dataset.id)));
   el.querySelectorAll('tr.salto').forEach(tr => tr.onclick = async () => {
