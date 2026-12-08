@@ -216,7 +216,7 @@ function renderVigilante() {
       <img id="vfotoprev" class="foto-prev hidden" alt="Foto de la nota">
     </div>
     <div id="verr"></div>
-    <button class="btn big" id="vguardar">Registrar salida</button>
+    <button class="btn big" id="vguardar">✔ Despachar</button>
   </form>
   <div class="card" style="margin-top:14px"><h2>Mis salidas de hoy</h2><div id="vhoy" class="muted">Cargando…</div></div>`;
   if (me.rol === 'admin' && $('#am')) $('#am').innerHTML = body;
@@ -283,7 +283,6 @@ async function guardarSalida(e) {
   if (!form.entrega) return err('Indica si es delivery o si vino a retirar.');
   if (!rec) return err('Escribe a quién se le entregó.');
   if (!form.foto) return err('Toma la foto de la nota.');
-  if (!confirm(`¿Registrar salida?\n\nNota ${nota} · ${cliente}\nMonto: ${fmtMonto(monto, form.moneda)}\n${ENTREGA[form.entrega]} · ${rec}`)) return;
 
   const btn = $('#vguardar'); btn.disabled = true; btn.textContent = 'Subiendo foto…';
   try {
@@ -293,11 +292,11 @@ async function guardarSalida(e) {
     btn.textContent = 'Guardando…';
     const { error } = await sb.rpc('ed_registrar', { p_id: form.id, p_nota: nota, p_cliente: cliente, p_monto: monto, p_moneda: form.moneda, p_entrega: form.entrega, p_recibido: rec, p_obs: $('#vobs').value, p_foto: path });
     if (error) throw error;
-    toast(`✅ Salida de la nota ${nota} registrada`);
+    toast(`✅ Nota ${nota} despachada · ${fmtMonto(monto, 'USD')}`, 3500);
     nuevoForm(); renderVigilante(); window.scrollTo(0, 0);
   } catch (ex) {
-    err(errMsg(ex) + ' — Puedes tocar "Registrar salida" otra vez, no se duplica.');
-    btn.disabled = false; btn.textContent = 'Registrar salida';
+    err(errMsg(ex) + ' — Puedes tocar "Despachar" otra vez, no se duplica.');
+    btn.disabled = false; btn.textContent = '✔ Despachar';
   }
 }
 
