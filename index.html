@@ -588,24 +588,71 @@ async function pintarResumen() {
 function tabRegistrar() { nuevoForm(); renderVigilante(); }
 
 // ----- Ajustes -----
+const ROL = { admin: 'Administrador', vigilante: 'Vigilante' };
 async function tabAjustes() {
   $('#am').innerHTML = `
+    <div class="card"><h2>Crear usuario</h2>
+      <label>Nombre</label><input id="nu_nom" placeholder="Ej: José (vigilante noche)">
+      <label>Usuario para entrar</label><input id="nu_usr" autocapitalize="none" autocomplete="off" placeholder="Ej: jose  (sin espacios ni acentos)">
+      <label>Clave</label><input id="nu_pw" autocomplete="off" placeholder="Mínimo 6 caracteres">
+      <label>Tipo</label>
+      <div class="seg" id="nu_rol"><button type="button" data-r="vigilante" class="on">Vigilante</button><button type="button" data-r="admin">Administrador</button></div>
+      <p class="muted" id="nu_ayuda">Solo registra salidas. No ve montos de otros días ni el panel.</p>
+      <button class="btn big" id="nu_btn">Crear usuario</button>
+      <div id="nu_res"></div>
+    </div>
+    <div class="card"><h2>Usuarios</h2><div id="ulist" class="muted">Cargando…</div></div>
     <div class="card"><h2>Cambiar mi clave</h2>
       <input id="cp1" type="password" placeholder="Nueva clave (mínimo 6)" autocomplete="new-password">
-      <p><button class="btn" id="cpbtn">Guardar clave</button></p></div>
-    <div class="card"><h2>Usuarios</h2><div id="ulist" class="muted">Cargando…</div></div>`;
+      <p><button class="btn" id="cpbtn">Guardar clave</button></p></div>`;
+  let rol = 'vigilante';
+  document.querySelectorAll('#nu_rol button').forEach(b => b.onclick = () => {
+    rol = b.dataset.r;
+    document.querySelectorAll('#nu_rol button').forEach(x => x.classList.toggle('on', x === b));
+    $('#nu_ayuda').textContent = rol === 'admin' ? 'Ve todo el panel: salidas, montos, notas, y puede crear usuarios.' : 'Solo registra salidas. No ve montos de otros días ni el panel.';
+  });
+  $('#nu_btn').onclick = async () => {
+    const nom = $('#nu_nom').value.trim(), usr = $('#nu_usr').value.trim().toLowerCase(), pw = $('#nu_pw').value;
+    const res = $('#nu_res');
+    if (!nom || !usr || !pw) { res.innerHTML = '<div class="err">Llena nombre, usuario y clave.</div>'; return; }
+    if (!/^[a-z0-9._-]{3,30}$/.test(usr)) { res.innerHTML = '<div class="err">El usuario debe tener de 3 a 30 letras o números, sin espacios ni acentos.</div>'; return; }
+    if (pw.length < 6) { res.innerHTML = '<div class="err">La clave debe tener mínimo 6 caracteres.</div>'; return; }
+    $('#nu_btn').disabled = true;
+    const { error } = await sb.rpc('ed_crear_usuario', { p_usuario: usr, p_clave: pw, p_nombre: nom, p_rol: rol });
+    $('#nu_btn').disabled = false;
+    if (error) { res.innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+    $('#nu_nom').value = $('#nu_usr').value = $('#nu_pw').value = '';
+    res.innerHTML = `<div class="ok">✔ Creado. Para entrar:<br>Usuario: <b>${esc(usr)}</b><br>Clave: <b>${esc(pw)}</b><br><span class="muted">Anótalo o mándaselo ahora; la clave no se vuelve a mostrar.</span></div>`;
+    cargarUsuarios();
+  };
   $('#cpbtn').onclick = async () => {
     const p = $('#cp1').value; if (p.length < 6) return toast('Mínimo 6 caracteres');
     const { error } = await sb.auth.updateUser({ password: p });
     if (error) return toast(errMsg(error)); $('#cp1').value = ''; toast('Clave cambiada ✔');
   };
-  const { data: us } = await sb.from('ed_usuarios').select('user_id,nombre,rol,activo').order('rol');
-  $('#ulist').className = '';
-  $('#ulist').innerHTML = (us || []).map(u => `<div class="prod"><div class="n">${esc(u.nombre)} <span class="muted">· ${u.rol}</span></div>
-    ${u.user_id === me.user_id ? '<span class="muted">Tú</span>' : `<button class="btn sec sm" data-us="${u.user_id}" data-a="${u.activo}">${u.activo ? 'Quitar acceso' : 'Dar acceso'}</button>`}</div>`).join('');
-  document.querySelectorAll('[data-us]').forEach(b => b.onclick = async () => {
-    const { error } = await sb.from('ed_usuarios').update({ activo: b.dataset.a !== 'true' }).eq('user_id', b.dataset.us);
-    if (error) return toast(errMsg(error)); tabAjustes();
+  cargarUsuarios();
+}
+async function cargarUsuarios() {
+  const el = $('#ulist');
+  const { data: us, error } = await sb.rpc('ed_lista_usuarios');
+  if (error) { el.innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+  el.className = '';
+  el.innerHTML = `<div class="xl"><table><thead><tr><th>Nombre</th><th>Usuario</th><th>Tipo</th><th>Acceso</th><th></th></tr></thead><tbody>` +
+    us.map(u => `<tr style="cursor:default;${u.activo ? '' : 'color:var(--m)'}"><td>${esc(u.nombre)}</td><td><b>${esc(u.usuario)}</b></td><td>${ROL[u.rol]}</td>
+      <td>${u.user_id === me.user_id ? 'Tú' : `<button class="btn sec sm" data-us="${u.user_id}" data-a="${u.activo}">${u.activo ? '✔ Activo · quitar' : '✖ Sin acceso · dar'}</button>`}</td>
+      <td>${u.user_id === me.user_id ? '' : `<button class="btn sec sm" data-pw="${u.user_id}" data-n="${esc(u.usuario)}">Cambiar clave</button>`}</td></tr>`).join('') +
+    `</tbody></table></div>`;
+  el.querySelectorAll('[data-us]').forEach(b => b.onclick = async () => {
+    const quitar = b.dataset.a === 'true';
+    if (quitar && !confirm('¿Quitarle el acceso a este usuario? Ya no podrá entrar.')) return;
+    const { error } = await sb.from('ed_usuarios').update({ activo: !quitar }).eq('user_id', b.dataset.us);
+    if (error) return toast(errMsg(error)); cargarUsuarios();
+  });
+  el.querySelectorAll('[data-pw]').forEach(b => b.onclick = async () => {
+    const p = prompt(`Nueva clave para ${b.dataset.n} (mínimo 6):`);
+    if (p === null) return; if (p.length < 6) return toast('Mínimo 6 caracteres');
+    const { error } = await sb.rpc('ed_cambiar_clave', { p_user: b.dataset.pw, p_clave: p });
+    if (error) return toast(errMsg(error)); toast(`Clave de ${b.dataset.n} cambiada ✔`);
   });
 }
 
