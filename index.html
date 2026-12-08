@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Operaciones Eco">
 <title>Operaciones Eco House</title>
-<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
 :root{--v:#0b1d5e;--v2:#e8edf8;--g:#3f8a1f;--g2:#edf6e6;--r:#b42318;--r2:#fdecea;--a:#b54708;--a2:#fef3e2;--t:#1d2433;--m:#667085;--b:#d0d5dd;--bg:#f4f6f8;--w:#fff}
@@ -284,59 +284,72 @@ function editarNota(n, despues) {
 
 // ---------- DESPACHAR (vigilante y admin) ----------
 let form = null;
-function nuevoForm() { form = { id: uuid(), entrega: null, foto: null, fotoURL: null, info: null }; }
+function nuevoForm() { form = { id: uuid(), entrega: null, foto: null, fotoURL: null }; }
 async function showVigilante() { nuevoForm(); renderVigilante(); }
+function paso(n, txt) { return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="background:var(--v);color:#fff;border-radius:99px;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:14px">${n}</span><b>${txt}</b></div>`; }
 function renderVigilante() {
   montar(`
   <form id="fv" autocomplete="off">
     <div class="card">
+      ${paso(1, 'Foto de la nota')}
+      <input id="vfoto" type="file" accept="image/*" capture="environment" class="hidden">
+      <button type="button" class="btn big" id="vfotobtn" style="padding:22px;font-size:20px">📷 Tomar foto</button>
+      <img id="vfotoprev" class="foto-prev hidden" alt="Foto de la nota">
+    </div>
+    <div class="card">
+      ${paso(2, 'Datos de la nota')}
       <label>Número de nota</label>
       <input id="vnota" inputmode="numeric" pattern="[0-9]*" placeholder="Ej: 1520" required>
       <div id="vnotainfo"></div>
+      <label>Cliente</label>
+      <input id="vcli" list="dlcli" placeholder="Empieza a escribir y elige" required>
+      <datalist id="dlcli"></datalist>
+      <label>Monto en dólares ($)</label>
+      <input id="vmonto" inputmode="decimal" placeholder="Ej: 245,50" required>
     </div>
     <div class="card">
-      <label>¿Cómo sale?</label>
+      ${paso(3, '¿Quién se la lleva?')}
       <div class="seg"><button type="button" data-e="delivery">🚚 Delivery</button><button type="button" data-e="retiro">🙋 Vino a retirar</button></div>
-      <label id="vreclbl">¿Quién se la llevó?</label>
-      <input id="vrec" placeholder="Nombre de quien se lleva la mercancía" required>
-      <label>Observación <span class="muted">(opcional)</span></label>
-      <textarea id="vobs" placeholder="Placa, cédula, algo que notar…"></textarea>
-    </div>
-    <div class="card">
-      <label>Foto de la nota</label>
-      <input id="vfoto" type="file" accept="image/*" capture="environment" class="hidden">
-      <button type="button" class="btn sec big" id="vfotobtn">📷 Tomar foto de la nota</button>
-      <img id="vfotoprev" class="foto-prev hidden" alt="Foto de la nota">
+      <div id="vchips" class="chips" style="margin-top:12px"></div>
+      <input id="vrec" placeholder="Nombre de quien se la lleva" style="margin-top:8px" required>
+      <details style="margin-top:10px"><summary class="muted">Agregar observación (opcional)</summary>
+        <textarea id="vobs" placeholder="Placa, cédula, algo que notar…" style="margin-top:8px"></textarea></details>
     </div>
     <div id="verr"></div>
-    <button class="btn big" id="vguardar">✔ Despachar</button>
+    <button class="btn big" id="vguardar" style="padding:20px;font-size:20px;background:var(--g)">✔ Despachar</button>
   </form>
   <div class="card" style="margin-top:14px"><h2>${me.rol === 'admin' ? 'Despachos de hoy' : 'Mis despachos de hoy'}</h2><div id="vhoy" class="muted">Cargando…</div></div>`);
 
+  sb.rpc('ed_clientes').then(({ data }) => { const d = $('#dlcli'); if (d) d.innerHTML = (data || []).map(c => `<option value="${esc(c)}">`).join(''); });
+  sb.rpc('ed_recibidores').then(({ data }) => {
+    const el = $('#vchips'); if (!el || !data?.length) return;
+    el.innerHTML = data.map(n => `<button type="button" class="chip" data-rec="${esc(n)}" style="border:1px solid var(--b)">${esc(n)}</button>`).join('');
+    el.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => { $('#vrec').value = b.dataset.rec; el.querySelectorAll('[data-rec]').forEach(x => x.style.borderColor = x === b ? 'var(--v)' : 'var(--b)'); });
+  });
+
   let tNota;
   $('#vnota').addEventListener('input', () => {
-    clearTimeout(tNota); form.info = null;
+    clearTimeout(tNota);
     const n = parseInt($('#vnota').value, 10);
     $('#vnotainfo').innerHTML = '';
     if (!n) return;
-    $('#vnotainfo').innerHTML = '<div class="muted" style="margin-top:8px">Buscando…</div>';
     tNota = setTimeout(async () => {
-      const { data, error } = await sb.rpc('ed_buscar_nota', { p_nota: n });
-      if (parseInt($('#vnota').value, 10) !== n) return;
-      if (error || !data) { $('#vnotainfo').innerHTML = `<div class="err">${esc(errMsg(error || 'No se pudo buscar'))}</div>`; return; }
-      form.info = data;
-      let h = data.cargada
-        ? `<div class="ok" style="font-size:16px"><b>Nota ${n}</b><br>${esc(data.cliente)}<br><b style="font-size:20px">${fmtMonto(data.monto)}</b></div>`
-        : `<div class="warn">⚠️ La nota ${n} <b>no está cargada</b> en el sistema. Puedes despacharla igual: quedará como <b>despacho manual</b> para que la administración la revise.</div>`;
-      if (data.despachos > 0) h += `<div class="err">⚠️ Esta nota ya salió ${data.despachos === 1 ? 'una vez' : data.despachos + ' veces'} (${fmtFecha(data.ultimo)}). Despáchala solo si es otra parte del pedido.</div>`;
-      if (data.anulada) h += `<div class="err">⚠️ Esta nota está marcada como ANULADA. Confirma con la administración antes de despachar.</div>`;
+      const { data } = await sb.rpc('ed_buscar_nota', { p_nota: n });
+      if (parseInt($('#vnota').value, 10) !== n || !data) return;
+      let h = '';
+      if (data.cargada) {
+        if (!$('#vcli').value) $('#vcli').value = data.cliente || '';
+        if (!$('#vmonto').value && data.monto) $('#vmonto').value = String(data.monto).replace('.', ',');
+      }
+      if (data.despachos > 0) h += `<div class="err">⚠️ La nota ${n} ya salió ${data.despachos === 1 ? 'una vez' : data.despachos + ' veces'} (${fmtFecha(data.ultimo)}). Despáchala solo si es otra parte del pedido.</div>`;
+      if (data.anulada) h += `<div class="err">⚠️ Esta nota está marcada como ANULADA. Confirma con la administración.</div>`;
       $('#vnotainfo').innerHTML = h;
-    }, 350);
+    }, 400);
   });
   document.querySelectorAll('.seg button[data-e]').forEach(b => b.onclick = () => {
     form.entrega = b.dataset.e;
     document.querySelectorAll('.seg button[data-e]').forEach(x => x.classList.toggle('on', x === b));
-    $('#vreclbl').textContent = form.entrega === 'delivery' ? '¿Quién se la llevó? (chofer / delivery)' : '¿Quién vino a retirar?';
+    $('#vrec').placeholder = form.entrega === 'delivery' ? 'Nombre del chofer / delivery' : 'Nombre de quien vino a retirar';
   });
   $('#vfotobtn').onclick = () => $('#vfoto').click();
   $('#vfoto').onchange = async () => {
@@ -347,8 +360,10 @@ function renderVigilante() {
       if (form.fotoURL) URL.revokeObjectURL(form.fotoURL);
       form.fotoURL = URL.createObjectURL(form.foto);
       $('#vfotoprev').src = form.fotoURL; $('#vfotoprev').classList.remove('hidden');
-      $('#vfotobtn').textContent = '📷 Cambiar foto';
-    } catch { form.foto = null; $('#vfotobtn').textContent = '📷 Tomar foto de la nota'; toast('No se pudo leer la foto, intenta otra vez'); }
+      $('#vfotobtn').textContent = '✅ Foto lista · tocar para repetir';
+      $('#vfotobtn').classList.add('sec');
+      $('#vnota').focus();
+    } catch { form.foto = null; $('#vfotobtn').textContent = '📷 Tomar foto'; toast('No se pudo leer la foto, intenta otra vez'); }
   };
   $('#fv').onsubmit = guardarSalida;
   cargarHoy();
@@ -356,39 +371,49 @@ function renderVigilante() {
 
 async function guardarSalida(e) {
   e.preventDefault();
-  const err = m => { $('#verr').innerHTML = `<div class="err">${esc(m)}</div>`; $('#verr').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  const err = m => { $('#verr').innerHTML = `<div class="err" style="font-size:16px">${esc(m)}</div>`; $('#verr').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   $('#verr').innerHTML = '';
   const nota = parseInt($('#vnota').value, 10);
+  const cliente = $('#vcli').value.trim();
+  const monto = leerMonto($('#vmonto').value);
   const rec = $('#vrec').value.trim();
-  if (!nota) return err('Escribe el número de nota.');
-  if (!form.entrega) return err('Indica si es delivery o si vino a retirar.');
-  if (!rec) return err('Escribe quién se llevó la mercancía.');
-  if (!form.foto) return err('Toma la foto de la nota.');
+  if (!form.foto) return err('Falta la foto de la nota (paso 1).');
+  if (!nota) return err('Falta el número de nota.');
+  if (!cliente) return err('Falta el cliente.');
+  if (!(monto > 0)) return err('Falta el monto en dólares.');
+  if (!form.entrega) return err('Toca Delivery o Vino a retirar.');
+  if (!rec) return err('Falta quién se la lleva.');
   const btn = $('#vguardar'); btn.disabled = true; btn.textContent = 'Subiendo foto…';
   try {
     const path = `${me.user_id}/${form.id}.jpg`;
     const up = await sb.storage.from(BUCKET).upload(path, form.foto, { contentType: 'image/jpeg', upsert: false });
     if (up.error && !/exists|Duplicate/i.test(up.error.message)) throw up.error;
     btn.textContent = 'Guardando…';
-    const { data, error } = await sb.rpc('ed_despachar', { p_id: form.id, p_nota: nota, p_entrega: form.entrega, p_recibido: rec, p_obs: $('#vobs').value, p_foto: path });
+    const { error } = await sb.rpc('ed_despachar_completo', { p_id: form.id, p_nota: nota, p_cliente: cliente, p_monto: monto, p_entrega: form.entrega, p_recibido: rec, p_obs: $('#vobs').value, p_foto: path });
     if (error) throw error;
-    toast(data.manual ? `✅ Nota ${nota} despachada (manual: no estaba cargada)` : `✅ Nota ${nota} despachada · ${esc(data.cliente)}`, 3500);
-    nuevoForm(); renderVigilante(); window.scrollTo(0, 0);
+    const listo = `<div class="card center" style="padding:30px 16px">
+      <div style="font-size:72px;line-height:1">✅</div>
+      <h2 style="font-size:24px;margin:12px 0 4px">Nota ${nota} despachada</h2>
+      <p class="muted" style="font-size:16px;margin:0 0 20px">${esc(cliente)} · ${fmtMonto(monto)}<br>${ENTREGA[form.entrega]} · ${esc(rec)}</p>
+      <button class="btn big" id="votra" style="padding:20px;font-size:20px">+ Despachar otra nota</button></div>`;
+    if (enPanel()) $('#am').innerHTML = listo; else $('main').innerHTML = listo;
+    window.scrollTo(0, 0);
+    $('#votra').onclick = () => { nuevoForm(); renderVigilante(); window.scrollTo(0, 0); };
   } catch (ex) {
-    err(errMsg(ex) + ' — Puedes tocar "Despachar" otra vez, no se duplica.');
+    err(errMsg(ex) + ' — Toca "Despachar" otra vez, no se duplica.');
     btn.disabled = false; btn.textContent = '✔ Despachar';
   }
 }
 
 async function cargarHoy() {
-  let q = sb.from('ed_despachos').select('nota,cliente,monto,manual,entrega,recibido_por,created_at').gte('created_at', desdeTS(hoyISO())).order('created_at', { ascending: false });
+  let q = sb.from('ed_despachos').select('nota,cliente,monto,entrega,recibido_por,created_at').gte('created_at', desdeTS(hoyISO())).order('created_at', { ascending: false });
   if (me.rol !== 'admin') q = q.eq('registrado_por', me.user_id);
   const { data, error } = await q;
   const el = $('#vhoy'); if (!el) return;
   if (error) { el.textContent = errMsg(error); return; }
   if (!data.length) { el.textContent = 'Todavía no hay despachos hoy.'; return; }
   el.className = '';
-  el.innerHTML = data.map(d => `<div class="mini"><div><b>Nota ${d.nota}</b> · ${d.manual && !d.cliente ? '<span style="color:var(--a)">manual</span>' : esc(d.cliente)}<br><span class="muted">${ENTREGA[d.entrega]} · ${esc(d.recibido_por)}</span></div><div style="text-align:right;white-space:nowrap"><b>${fmtMonto(d.monto)}</b><br><span class="muted">${fmtFecha(d.created_at).split(',').pop()}</span></div></div>`).join('') +
+  el.innerHTML = data.map(d => `<div class="mini"><div><b>Nota ${d.nota}</b> · ${esc(d.cliente || '')}<br><span class="muted">${ENTREGA[d.entrega]} · ${esc(d.recibido_por)}</span></div><div style="text-align:right;white-space:nowrap"><b>${fmtMonto(d.monto)}</b><br><span class="muted">${fmtFecha(d.created_at).split(',').pop()}</span></div></div>`).join('') +
     `<div class="tot"><span>${data.length} despacho(s)</span><span>${totalesTxt(data)}</span></div>`;
 }
 
@@ -402,7 +427,6 @@ async function showAdmin() {
   <nav class="tabs">
     <button data-t="notas"><b>🔢</b>Notas</button>
     <button data-t="salidas"><b>📋</b>Despachos</button>
-    <button data-t="cargar"><b>📝</b>Cargar</button>
     <button data-t="despachar"><b>🚚</b>Despachar</button>
     <button data-t="ajustes"><b>⚙️</b>Ajustes</button>
   </nav>`;
@@ -422,7 +446,7 @@ const EST = {
   despachada: ['Despachada', 'p-confirmado', ''],
   pendiente: ['Pendiente por salir', 'p-pendiente', ''],
   manual: ['Despacho manual · falta cargar', 'p-manual', 'background:#f4f0ff'],
-  saltada: ['Saltada · no cargada', 'p-error', 'background:var(--r2)'],
+  saltada: ['Saltada · no ha salido', 'p-error', 'background:var(--r2)'],
   anulada: ['Anulada', 'p-anulada', 'color:var(--m)']
 };
 async function tabNotas() {
@@ -431,10 +455,8 @@ async function tabNotas() {
     <label>Mostrar</label>
     <select id="nf">
       <option value="todas">Todas</option>
-      <option value="pendiente">Pendientes por salir</option>
       <option value="despachada">Despachadas</option>
-      <option value="manual">Despachos manuales (falta cargar la nota)</option>
-      <option value="saltada">Saltadas (ni cargadas ni despachadas)</option>
+      <option value="saltada">Saltadas (no han salido)</option>
       <option value="anulada">Anuladas</option>
     </select>
     <label>Buscar cliente</label><input id="nq" placeholder="Escribe parte del nombre (opcional)">
@@ -479,16 +501,18 @@ async function verNotas() {
   let rows = '', sumaN = 0, sumaM = 0;
   for (let n = desde; n <= hasta; n++) {
     const nt = notas[n], ds = desp[n];
-    const est = nt ? (ds ? 'despachada' : anul[n] ? 'anulada' : 'pendiente') : (ds ? 'manual' : anul[n] ? 'anulada' : 'saltada');
-    const cli = nt?.cliente || '';
+    const d0 = ds?.[ds.length - 1];
+    const est = ds ? (d0.cliente || nt ? 'despachada' : 'manual') : anul[n] ? 'anulada' : nt ? 'pendiente' : 'saltada';
+    const cli = d0?.cliente || nt?.cliente || '';
+    const mto = ds ? ds.reduce((s, x) => s + Number(x.monto || 0), 0) || (nt?.monto ? Number(nt.monto) : 0) : (nt?.monto ? Number(nt.monto) : 0);
     if (q && !cli.toLowerCase().includes(q)) continue;
     cuenta[est]++;
     if (filtro !== 'todas' && filtro !== est) continue;
-    sumaN++; if (nt?.monto) sumaM += Number(nt.monto);
+    sumaN++; if (est !== 'anulada') sumaM += mto;
     const [lbl, cls, sty] = EST[est];
     const d = ds?.[ds.length - 1];
     rows += `<tr data-n="${n}" style="${sty}"><td class="num"><b>${n}</b></td><td><span class="pill ${cls}">${lbl}</span></td>
-      <td>${esc(cli) || (est === 'anulada' ? esc(anul[n].motivo || '') : '')}</td><td class="num">${nt ? fmtMonto(nt.monto) : ''}</td>
+      <td>${esc(cli) || (est === 'anulada' ? esc(anul[n].motivo || '') : '')}</td><td class="num">${mto ? fmtMonto(mto) : ''}</td>
       <td>${d ? `${fmtFecha(d.created_at)} · ${ENTREGA[d.entrega]} · ${esc(d.recibido_por)}${ds.length > 1 ? ` <b>(${ds.length} salidas)</b>` : ''}` : ''}</td>
       <td>${d ? `<span class="pill p-${d.estado}">${ESTADO[d.estado]}</span>` : ''}</td></tr>`;
   }
@@ -496,7 +520,7 @@ async function verNotas() {
   el.className = '';
   el.innerHTML = `
     <div class="row" style="margin-bottom:10px">
-      ${c('despachada', 'Despachadas', 'var(--g)')}${c('pendiente', 'Pendientes por salir', 'var(--a)')}${c('manual', 'Manuales', '#6941c6')}${c('saltada', 'Saltadas', 'var(--r)')}
+      ${c('despachada', 'Despachadas', 'var(--g)')}${c('saltada', 'Saltadas', 'var(--r)')}${cuenta.pendiente ? c('pendiente', 'Cargadas sin salir', 'var(--a)') : ''}
       <div class="card" style="margin:0;min-width:120px"><div class="muted">Suma</div><b style="font-size:20px">${fmtMonto(sumaM)}</b></div>
     </div>
     ${rows ? `<div class="xl"><table>
@@ -649,8 +673,8 @@ async function tabAjustes() {
       <label>Usuario para entrar</label><input id="nu_usr" autocapitalize="none" autocomplete="off" placeholder="Ej: jose  (sin espacios ni acentos)">
       <label>Clave</label><input id="nu_pw" autocomplete="off" placeholder="Mínimo 6 caracteres">
       <label>Tipo</label>
-      <div class="seg" id="nu_rol" style="grid-template-columns:1fr 1fr 1fr"><button type="button" data-r="vigilante" class="on">Vigilante</button><button type="button" data-r="cargador">Carga notas</button><button type="button" data-r="admin">Administrador</button></div>
-      <p class="muted" id="nu_ayuda">Solo despacha: número de nota, foto y quién se la llevó. No ve el panel.</p>
+      <div class="seg" id="nu_rol"><button type="button" data-r="vigilante" class="on">Vigilante</button><button type="button" data-r="admin">Administrador</button></div>
+      <p class="muted" id="nu_ayuda">Solo despacha: foto, nota, cliente, monto y quién se la llevó. No ve el panel.</p>
       <button class="btn big" id="nu_btn">Crear usuario</button>
       <div id="nu_res"></div>
     </div>
@@ -662,7 +686,7 @@ async function tabAjustes() {
   document.querySelectorAll('#nu_rol button').forEach(b => b.onclick = () => {
     rol = b.dataset.r;
     document.querySelectorAll('#nu_rol button').forEach(x => x.classList.toggle('on', x === b));
-    $('#nu_ayuda').textContent = ({ admin: 'Ve todo el panel: notas, despachos, montos, y puede crear usuarios.', cargador: 'Solo carga notas (número, cliente y monto). No despacha ni ve el panel.', vigilante: 'Solo despacha: número de nota, foto y quién se la llevó. No ve el panel.' })[rol];
+    $('#nu_ayuda').textContent = ({ admin: 'Ve todo el panel: notas, despachos, montos, y puede crear usuarios.', cargador: 'Solo carga notas (número, cliente y monto). No despacha ni ve el panel.', vigilante: 'Solo despacha: foto, nota, cliente, monto y quién se la llevó. No ve el panel.' })[rol];
   });
   $('#nu_btn').onclick = async () => {
     const nom = $('#nu_nom').value.trim(), usr = $('#nu_usr').value.trim().toLowerCase(), pw = $('#nu_pw').value;
