@@ -154,8 +154,10 @@ function showLogin(msg) {
 async function salir() { if (!confirm('¿Cerrar sesión?')) return; await sb.auth.signOut(); me = null; showLogin(); }
 
 function header(sub) {
-  return `<header><img src="icon.png" alt=""><h1>Operaciones Eco House<br><small>${esc(sub)}</small></h1><button onclick="salir()">Salir</button></header>`;
+  const boton = me && me.rol === 'vigilante' ? '' : '<button onclick="salir()">Salir</button>';
+  return `<header><img src="icon.png" alt=""><h1>Operaciones Eco House<br><small>${esc(sub)}</small></h1>${boton}</header>`;
 }
+const pieSalir = () => `<p class="center" style="margin:28px 0 10px"><a href="#" onclick="salir();return false" class="muted" style="font-size:13px">Cerrar sesión (${esc(me.nombre)})</a></p>`;
 
 // ---------- Foto ----------
 async function comprimir(file) {
@@ -186,7 +188,7 @@ function modal(html) {
 const enPanel = () => me.rol === 'admin' && $('#am');
 function montar(body, sub) {
   if (enPanel()) $('#am').innerHTML = body;
-  else app.innerHTML = header(sub || me.nombre) + `<main>${body}</main>`;
+  else app.innerHTML = header(sub || me.nombre) + `<main>${body}${me.rol === 'vigilante' ? pieSalir() : ''}</main>`;
 }
 
 // ---------- CARGAR NOTAS (Janeth y admin) ----------
@@ -405,7 +407,7 @@ async function guardarSalida(e) {
       <h2 style="font-size:24px;margin:12px 0 4px">Nota ${nota} despachada</h2>
       <p class="muted" style="font-size:16px;margin:0 0 20px">${esc(cliente)} · ${fmtMonto(monto)}<br>${ENTREGA[form.entrega]} · ${esc(rec)}</p>
       <button class="btn big" id="votra" style="padding:20px;font-size:20px">+ Despachar otra nota</button></div>`;
-    if (enPanel()) $('#am').innerHTML = listo; else $('main').innerHTML = listo;
+    if (enPanel()) $('#am').innerHTML = listo; else $('main').innerHTML = listo + pieSalir();
     window.scrollTo(0, 0);
     $('#votra').onclick = () => { nuevoForm(); renderVigilante(); window.scrollTo(0, 0); };
   } catch (ex) {
