@@ -51,6 +51,9 @@ textarea{min-height:60px;resize:vertical}
 .hidden{display:none!important}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .row>*{flex:1;min-width:120px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid2>*{min-width:0}
+input[type=date]{-webkit-appearance:none;appearance:none;min-height:46px;display:block;min-width:0;font-size:16px}
 .tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--b);display:flex;z-index:6;padding-bottom:env(safe-area-inset-bottom)}
 .tabs button{flex:1;border:0;background:none;padding:10px 4px 12px;font-size:13px;color:var(--m);font-weight:600}
 .tabs button b{display:block;font-size:20px;margin-bottom:2px}
@@ -462,7 +465,7 @@ const EST = {
 };
 async function tabNotas() {
   $('#am').innerHTML = `<div class="card"><h2>Notas en orden</h2>
-    <div class="row"><div><label>Desde nota</label><input id="nd" inputmode="numeric"></div><div><label>Hasta nota</label><input id="nh" inputmode="numeric" placeholder="La última"></div></div>
+    <div class="grid2"><div><label>Desde nota</label><input id="nd" inputmode="numeric"></div><div><label>Hasta nota</label><input id="nh" inputmode="numeric" placeholder="La última"></div></div>
     <label>Mostrar</label>
     <select id="nf">
       <option value="todas">Todas</option>
@@ -579,9 +582,11 @@ function abrirNota(n, nt, ds, an) {
 
 // ----- Despachos (registro con fotos) -----
 function filtrosHTML() {
-  return `<div class="card"><div class="row">
+  return `<div class="card"><div class="grid2">
     <div><label>Desde</label><input type="date" id="fd" value="${filtros.desde}"></div>
     <div><label>Hasta</label><input type="date" id="fh" value="${filtros.hasta}"></div>
+    </div>
+    <div class="grid2">
     <div><label>Revisión</label><select id="fe">
       <option value="todos">Todos</option><option value="pendiente">Por revisar</option><option value="confirmado">Confirmados</option><option value="error">Con error</option><option value="manual">Solo manuales</option></select></div>
     <div><label>Buscar</label><input id="fq" placeholder="Nota o cliente" value="${esc(filtros.q)}"></div>
