@@ -687,7 +687,7 @@ async function tabAjustes() {
     <div class="card"><h2>Crear usuario</h2>
       <label>Nombre</label><input id="nu_nom" placeholder="Ej: José (vigilante noche)">
       <label>Usuario para entrar</label><input id="nu_usr" autocapitalize="none" autocomplete="off" placeholder="Ej: jose  (sin espacios ni acentos)">
-      <label>Clave</label><input id="nu_pw" autocomplete="off" placeholder="Mínimo 6 caracteres">
+      <label>Clave</label><input id="nu_pw" autocomplete="off" placeholder="Mínimo 4 (ej: 4 números)">
       <label>Tipo</label>
       <div class="seg" id="nu_rol"><button type="button" data-r="vigilante" class="on">Vigilante</button><button type="button" data-r="admin">Administrador</button></div>
       <p class="muted" id="nu_ayuda">Solo despacha: foto, nota, cliente, monto y quién se la llevó. No ve el panel.</p>
@@ -696,7 +696,7 @@ async function tabAjustes() {
     </div>
     <div class="card"><h2>Usuarios</h2><div id="ulist" class="muted">Cargando…</div></div>
     <div class="card"><h2>Cambiar mi clave</h2>
-      <input id="cp1" type="password" placeholder="Nueva clave (mínimo 6)" autocomplete="new-password">
+      <input id="cp1" type="password" placeholder="Nueva clave (mínimo 4)" autocomplete="new-password">
       <p><button class="btn" id="cpbtn">Guardar clave</button></p></div>`;
   let rol = 'vigilante';
   document.querySelectorAll('#nu_rol button').forEach(b => b.onclick = () => {
@@ -709,7 +709,7 @@ async function tabAjustes() {
     const res = $('#nu_res');
     if (!nom || !usr || !pw) { res.innerHTML = '<div class="err">Llena nombre, usuario y clave.</div>'; return; }
     if (!/^[a-z0-9._-]{3,30}$/.test(usr)) { res.innerHTML = '<div class="err">El usuario debe tener de 3 a 30 letras o números, sin espacios ni acentos.</div>'; return; }
-    if (pw.length < 6) { res.innerHTML = '<div class="err">La clave debe tener mínimo 6 caracteres.</div>'; return; }
+    if (pw.length < 4) { res.innerHTML = '<div class="err">La clave debe tener mínimo 4 caracteres.</div>'; return; }
     $('#nu_btn').disabled = true;
     const { error } = await sb.rpc('ed_crear_usuario', { p_usuario: usr, p_clave: pw, p_nombre: nom, p_rol: rol });
     $('#nu_btn').disabled = false;
@@ -719,8 +719,8 @@ async function tabAjustes() {
     cargarUsuarios();
   };
   $('#cpbtn').onclick = async () => {
-    const p = $('#cp1').value; if (p.length < 6) return toast('Mínimo 6 caracteres');
-    const { error } = await sb.auth.updateUser({ password: p });
+    const p = $('#cp1').value; if (p.length < 4) return toast('Mínimo 4 caracteres');
+    const { error } = await sb.rpc('ed_cambiar_clave', { p_user: me.user_id, p_clave: p });
     if (error) return toast(errMsg(error)); $('#cp1').value = ''; toast('Clave cambiada ✔');
   };
   cargarUsuarios();
@@ -744,7 +744,7 @@ async function cargarUsuarios() {
   el.querySelectorAll('[data-pw]').forEach(b => b.onclick = () => {
     const m = document.createElement('div'); m.className = 'modal';
     m.innerHTML = `<div class="box"><h2>Nueva clave para ${esc(b.dataset.n)}</h2>
-      <input id="ncp" autocomplete="off" autocapitalize="none" placeholder="Mínimo 6 caracteres">
+      <input id="ncp" autocomplete="off" autocapitalize="none" placeholder="Mínimo 4 (ej: 4 números)">
       <div id="ncperr"></div>
       <div class="row" style="margin-top:12px"><button class="btn sec" id="ncpx">Cancelar</button><button class="btn" id="ncpok">Guardar clave</button></div></div>`;
     document.body.appendChild(m);
@@ -754,7 +754,7 @@ async function cargarUsuarios() {
     m.querySelector('#ncp').focus();
     m.querySelector('#ncpok').onclick = async () => {
       const p = m.querySelector('#ncp').value;
-      if (p.length < 6) { m.querySelector('#ncperr').innerHTML = '<div class="err">Mínimo 6 caracteres.</div>'; return; }
+      if (p.length < 4) { m.querySelector('#ncperr').innerHTML = '<div class="err">Mínimo 4 caracteres.</div>'; return; }
       m.querySelector('#ncpok').disabled = true;
       const { error } = await sb.rpc('ed_cambiar_clave', { p_user: b.dataset.pw, p_clave: p });
       if (error) { m.querySelector('#ncpok').disabled = false; m.querySelector('#ncperr').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
