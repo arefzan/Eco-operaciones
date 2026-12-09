@@ -816,6 +816,29 @@ async function verSalida(d) {
 // ----- Costos -----
 const C = { vista: 'precios', prodSel: null, materias: [], productos: [], receta: [], envasado: [], tasa: null, ajuste: 20 };
 const num = v => { const n = leerMonto(v); return isNaN(n) ? null : n; };
+// Guarda en segundo plano: la pantalla ya se recalculó, solo avisa si falla
+let pendientes = 0;
+function guardarFondo(promesa, alFallar) {
+  pendientes++;
+  Promise.resolve(promesa).then(({ error }) => { if (error) { toast('No se guardó: ' + errMsg(error)); alFallar && alFallar(); } })
+    .catch(e => { toast('No se guardó: ' + errMsg(e)); alFallar && alFallar(); })
+    .finally(() => pendientes--);
+}
+window.addEventListener('beforeunload', e => { if (pendientes > 0) { e.preventDefault(); e.returnValue = ''; } });
+// Enter = guardar y pasar a la siguiente casilla, como en Excel
+let focoSig = null;
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (e.key === 'Enter' && t.classList && t.classList.contains('tin')) {
+    e.preventDefault();
+    const lista = [...document.querySelectorAll('input.tin')];
+    focoSig = lista.indexOf(t) + 1;
+    t.blur();
+    if (focoSig !== null) { const l = [...document.querySelectorAll('input.tin')]; const n = l[focoSig]; focoSig = null; if (n) { n.focus(); n.select(); } }
+  }
+});
+function reenfocar(idx) { if (idx == null) return; const n = document.querySelectorAll('input.tin')[idx]; if (n) { n.focus(); n.select(); } }
+const idxDe = i => [...document.querySelectorAll('input.tin')].indexOf(i);
 const fmt$ = (n, d = 2) => '$' + Number(n || 0).toLocaleString('es-VE', { minimumFractionDigits: d, maximumFractionDigits: d });
 const fmtBs = n => 'Bs ' + Number(n || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtN = n => n == null ? '' : String(Number(n)).replace('.', ',');
@@ -899,12 +922,13 @@ function vPrecios() {
     ${tabla('Recarga · por litro', 'Escribe tu precio final de venta por litro (se cobra en Bs, se anota en $).', 'precio_granel', p => costoLitro(p), 3)}
     ${tabla('Envasado · caja x12', `Costo = 12 litros + envase y etiqueta por unidad + embalaje y pega por caja (${fmt$(12 * costoEnvase(), 3)} por caja).`, 'precio_caja', p => costoCaja(p), 2)}
     <p class="muted">La materia prima se paga en $ y se vende en Bs, por eso la ganancia se mide contra el Costo Bs ($): costo + ${fmtN(C.ajuste)}% de diferencial.</p>`;
-  document.querySelectorAll('[data-pv]').forEach(i => i.onchange = async () => {
+  document.querySelectorAll('[data-pv]').forEach(i => i.onchange = () => {
     const n = i.value.trim() === '' ? null : num(i.value);
     if (n !== null && n < 0) return toast('Precio inválido');
-    const { error } = await sb.from('ec_productos').update({ [i.dataset.pv]: n }).eq('id', +i.dataset.p);
-    if (error) return toast(errMsg(error));
-    C.productos.find(x => x.id === +i.dataset.p)[i.dataset.pv] = n; vPrecios(); toast('Precio guardado');
+    const ix = idxDe(i), y = window.scrollY, sig = focoSig;
+    C.productos.find(x => x.id === +i.dataset.p)[i.dataset.pv] = n;
+    vPrecios(); window.scrollTo(0, y); reenfocar(sig ?? null);
+    guardarFondo(sb.from('ec_productos').update({ [i.dataset.pv]: n }).eq('id', +i.dataset.p), tabCostos);
   });
 }
 
@@ -945,16 +969,17 @@ function vRecetas() {
     <details class="card"><summary><b>+ Agregar otro producto</b></summary>
       <input id="pnuevo" placeholder="Nombre del producto" style="margin-top:10px"><p><button class="btn sec" id="padd">Agregar producto</button></p></details>`;
   $('#rprod').onchange = () => { C.prodSel = +$('#rprod').value; vRecetas(); };
-  $('#rlitros').onchange = async () => {
+  $('#rlitros').onchange = () => {
     const n = num($('#rlitros').value);
     if (n !== null && n <= 0) return toast('Los litros deben ser mayores a 0');
-    const { error } = await sb.from('ec_productos').update({ litros_lote: n }).eq('id', p.id);
-    if (error) return toast(errMsg(error)); p.litros_lote = n; vRecetas(); toast('Guardado');
+    p.litros_lote = n; const y = window.scrollY; vRecetas(); window.scrollTo(0, y);
+    guardarFondo(sb.from('ec_productos').update({ litros_lote: n }).eq('id', p.id), tabCostos);
   };
-  document.querySelectorAll('[data-rc]').forEach(i => i.onchange = async () => {
+  document.querySelectorAll('[data-rc]').forEach(i => i.onchange = () => {
     const n = num(i.value); if (n === null || n < 0) return toast('Cantidad inválida');
-    const { error } = await sb.from('ec_receta').update({ cantidad: n }).eq('id', +i.dataset.rc);
-    if (error) return toast(errMsg(error)); C.receta.find(r => r.id === +i.dataset.rc).cantidad = n; vRecetas();
+    const y = window.scrollY, sig = focoSig;
+    C.receta.find(r => r.id === +i.dataset.rc).cantidad = n; vRecetas(); window.scrollTo(0, y); reenfocar(sig ?? null);
+    guardarFondo(sb.from('ec_receta').update({ cantidad: n }).eq('id', +i.dataset.rc), tabCostos);
   });
   document.querySelectorAll('[data-rdel]').forEach(b => b.onclick = async () => {
     const { error } = await sb.from('ec_receta').delete().eq('id', +b.dataset.rdel);
@@ -991,10 +1016,10 @@ function vMaterias() {
       <input id="mpre" inputmode="decimal" placeholder="Precio $ por unidad"></div>
       <p><button class="btn" id="madd">+ Agregar</button></p>
     </div>`;
-  document.querySelectorAll('[data-mp]').forEach(i => i.onchange = async () => {
+  document.querySelectorAll('[data-mp]').forEach(i => i.onchange = () => {
     const n = num(i.value); if (n === null || n < 0) return toast('Precio inválido');
-    const { error } = await sb.from('ec_materias').update({ precio: n, updated_at: new Date().toISOString() }).eq('id', +i.dataset.mp);
-    if (error) return toast(errMsg(error)); C.materias.find(m => m.id === +i.dataset.mp).precio = n; toast('Precio guardado');
+    C.materias.find(m => m.id === +i.dataset.mp).precio = n; i.value = fmtN(n);
+    guardarFondo(sb.from('ec_materias').update({ precio: n, updated_at: new Date().toISOString() }).eq('id', +i.dataset.mp), tabCostos);
   });
   document.querySelectorAll('[data-mdel]').forEach(b => b.onclick = async () => {
     const m = matPorId(+b.dataset.mdel);
@@ -1029,9 +1054,10 @@ function vEnvasado() {
       <div class="grid2"><input id="enom" placeholder="Ej: Termoencogible"><input id="ecos" inputmode="decimal" placeholder="Costo $"></div>
       <p><button class="btn" id="eadd">+ Agregar</button></p>
     </div>`;
-  const guardar = async (id, campo, val) => {
-    const { error } = await sb.from('ec_envasado').update({ [campo]: val }).eq('id', id);
-    if (error) return toast(errMsg(error)); C.envasado.find(x => x.id === id)[campo] = val; vEnvasado();
+  const guardar = (id, campo, val) => {
+    const sig = focoSig;
+    C.envasado.find(x => x.id === id)[campo] = val; vEnvasado(); reenfocar(sig ?? null);
+    guardarFondo(sb.from('ec_envasado').update({ [campo]: val }).eq('id', id), tabCostos);
   };
   document.querySelectorAll('[data-ec]').forEach(i => i.onchange = () => { const n = num(i.value); if (n === null || n < 0) return toast('Costo inválido'); guardar(+i.dataset.ec, 'costo', n); });
   document.querySelectorAll('[data-er]').forEach(i => i.onchange = () => { const n = num(i.value); if (!(n > 0)) return toast('Rinde debe ser mayor a 0'); guardar(+i.dataset.er, 'rinde', n); });
@@ -1045,14 +1071,18 @@ function vEnvasado() {
 
 // ----- Ventas del mes -----
 let mesVentas = hoyISO().slice(0, 7);
+let VS = [];
 async function tabVentas() {
   $('#am').innerHTML = '<div class="muted">Cargando…</div>';
-  let vs;
   try {
     await cargarCostos();
     const r = await sb.from('ec_ventas').select('*').order('mes');
-    if (r.error) throw r.error; vs = r.data;
+    if (r.error) throw r.error; VS = r.data;
   } catch (e) { $('#am').innerHTML = `<div class="err">${esc(errMsg(e))}</div>`; return; }
+  pintarVentas();
+}
+function pintarVentas() {
+  const vs = VS;
   const mesDate = mesVentas + '-01';
   const delMes = pid => vs.find(v => v.mes === mesDate && v.producto_id === pid);
   const calc = (v, p) => {
@@ -1107,17 +1137,17 @@ async function tabVentas() {
       Object.keys(meses).sort().reverse().map(k2 => { const x = meses[k2]; return [`<span style="text-transform:capitalize">${nomMes(k2)}</span>`, lit(x.litros), fmt$(x.vend), fmt$(x.costo), fmt$(x.gan), pct(x.gan, x.vend)]; }));
     imprimirReporte('Ventas del mes', h);
   };
-  $('#vmes').onchange = () => { if ($('#vmes').value) { mesVentas = $('#vmes').value; tabVentas(); } };
-  document.querySelectorAll('#am tr[data-m]').forEach(tr => tr.onclick = () => { mesVentas = tr.dataset.m; tabVentas(); window.scrollTo(0, 0); });
-  document.querySelectorAll('[data-vf]').forEach(i => i.onchange = async () => {
+  $('#vmes').onchange = () => { if ($('#vmes').value) { mesVentas = $('#vmes').value; pintarVentas(); } };
+  document.querySelectorAll('#am tr[data-m]').forEach(tr => tr.onclick = () => { mesVentas = tr.dataset.m; pintarVentas(); window.scrollTo(0, 0); });
+  document.querySelectorAll('[data-vf]').forEach(i => i.onchange = () => {
     const n = num(i.value) ?? 0; if (n < 0) return toast('Valor inválido');
     const p = C.productos.find(x => x.id === +i.dataset.p), v = delMes(p.id);
     const fila = { mes: mesDate, producto_id: p.id, litros_granel: v?.litros_granel || 0, cajas: v?.cajas || 0, vendido_usd: v?.vendido_usd || 0,
       costo_litro: costoLitro(p), costo_envase: costoEnvase(), updated_at: new Date().toISOString() };
     fila[i.dataset.vf] = n;
-    const { error } = await sb.from('ec_ventas').upsert(fila, { onConflict: 'mes,producto_id' });
-    if (error) return toast(errMsg(error));
-    const y = window.scrollY; await tabVentas(); window.scrollTo(0, y);
+    if (v) Object.assign(v, fila); else VS.push({ ...fila });
+    const y = window.scrollY, sig = focoSig; pintarVentas(); window.scrollTo(0, y); reenfocar(sig ?? null);
+    guardarFondo(sb.from('ec_ventas').upsert(fila, { onConflict: 'mes,producto_id' }), tabVentas);
   });
 }
 
