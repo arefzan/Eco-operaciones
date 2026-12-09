@@ -824,10 +824,9 @@ function pintarCostos() {
   const v = C.vista;
   $('#am').innerHTML = `
     <div class="card hero">
-      <div style="font-size:13px;color:#aeb6cf;margin-bottom:10px">Cambia la tasa o el % y todos los precios se recalculan solos</div>
+      <div style="font-size:13px;color:#aeb6cf;margin-bottom:10px">Cambia el % y todos los precios de pago en Bs se recalculan solos</div>
       <div class="grid2">
-        <div><label style="margin-top:0">Tasa BCV (Bs por $)</label><input id="ctasa" inputmode="decimal" placeholder="Ej: 250,50" value="${C.tasa ? fmtN(C.tasa) : ''}" style="font-weight:700;font-size:20px"></div>
-        <div><label style="margin-top:0">Diferencial Bs / $ %</label><input id="cajuste" inputmode="decimal" value="${fmtN(C.ajuste)}" style="font-weight:700;font-size:20px"></div>
+        <div><label style="margin-top:0">Diferencial pago en Bs %</label><input id="cajuste" inputmode="decimal" value="${fmtN(C.ajuste)}" style="font-weight:700;font-size:20px"></div>
       </div>
     </div>
     <div class="segs" id="cvista">
@@ -838,7 +837,6 @@ function pintarCostos() {
     const { error } = await sb.from('ed_config').upsert({ clave, valor: val });
     if (error) toast(errMsg(error));
   };
-  $('#ctasa').onchange = () => { const n = num($('#ctasa').value); C.tasa = n; guardarCfg('costos_tasa', n); pintarVista(); toast('Tasa guardada'); };
   $('#cajuste').onchange = () => { const n = num($('#cajuste').value) ?? 0; C.ajuste = n; guardarCfg('costos_ajuste', n); pintarVista(); toast(`Diferencial en ${fmtN(n)}%`); };
   document.querySelectorAll('#cvista button').forEach(b => b.onclick = () => { C.vista = b.dataset.v; document.querySelectorAll('#cvista button').forEach(x => x.classList.toggle('on', x === b)); pintarVista(); });
   pintarVista();
@@ -848,15 +846,16 @@ function pintarVista() {
 }
 
 function vPrecios() {
-  const k = aj(), t = C.tasa;
+  const k = aj();
   const prods = C.productos.filter(p => !esInterno(p));
   const pct = (g, v) => v ? (g / v * 100).toLocaleString('es-VE', { maximumFractionDigits: 1 }) + '%' : '';
   const col = g => g < 0 ? 'var(--r)' : 'var(--g)';
-  const bs = x => x ? (t ? fmtBs(x * k * t) : fmt$(x * k)) : '';
-  const tabla = (titulo, nota, campo, costoDe, d) => `
+  const bs = x => x ? fmt$(x * k, d0) : '';
+  let d0 = 2;
+  const tabla = (titulo, nota, campo, costoDe, d) => (d0 = d, '') + `
     <div class="card"><h2 style="margin-bottom:2px">${titulo}</h2><p class="muted" style="margin:0 0 10px">${nota}</p>
     <div class="xl"><table>
-      <thead><tr><th class="pcol">Producto</th><th class="num">Costo $</th><th class="num">Precio venta $</th><th class="num">Ganancia $</th><th class="num">Margen</th><th class="num">${t ? 'Precio Bs' : 'Precio con dif. $'}</th></tr></thead>
+      <thead><tr><th class="pcol">Producto</th><th class="num">Costo $</th><th class="num">Precio en $</th><th class="num">Ganancia $</th><th class="num">Margen</th><th class="num">Precio pago en Bs</th></tr></thead>
       <tbody>${prods.map(p => { const c = costoDe(p), v = p[campo] != null ? Number(p[campo]) : null, g = v != null && c ? v - c : null;
         return `<tr style="cursor:default"><td class="pcol"><b>${esc(p.nombre)}</b>${!costoLitro(p) ? '<br><small style="color:var(--a)">falta receta o litros</small>' : ''}</td>
           <td class="num muted">${costoLitro(p) ? fmt$(c, d) : '—'}</td>
@@ -865,10 +864,9 @@ function vPrecios() {
           <td class="num">${g != null ? pct(g, v) : ''}</td>
           <td class="num">${bs(v)}</td></tr>`; }).join('')}</tbody></table></div></div>`;
   $('#cbody').innerHTML = `
-    ${!t ? '<div class="warn" style="margin-bottom:10px">Pon la tasa BCV arriba para ver los precios en bolívares.</div>' : ''}
     ${tabla('Recarga · por litro', 'Escribe tu precio de venta por litro. La ganancia y el margen salen solos.', 'precio_granel', p => costoLitro(p), 3)}
     ${tabla('Envasado · caja x12', `Costo = 12 litros + envase y etiqueta por unidad + embalaje y pega por caja (${fmt$(12 * costoEnvase(), 3)} por caja).`, 'precio_caja', p => costoCaja(p), 2)}
-    <p class="muted">El precio en Bs es tu precio de venta + ${fmtN(C.ajuste)}% de diferencial${t ? ', por la tasa BCV' : ''}.</p>`;
+    <p class="muted">Precio pago en Bs = tu precio en $ + ${fmtN(C.ajuste)}% de diferencial. Todo en dólares.</p>`;
   document.querySelectorAll('[data-pv]').forEach(i => i.onchange = async () => {
     const n = i.value.trim() === '' ? null : num(i.value);
     if (n !== null && n < 0) return toast('Precio inválido');
