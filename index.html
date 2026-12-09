@@ -912,7 +912,7 @@ function vPrecios() {
     <div class="xl"><table>
       <thead><tr><th class="pcol">Producto</th><th class="num">Costo ($)</th><th class="num">Costo Bs ($)</th><th class="num">Precio de venta ($)</th><th class="num">Ganancia ($)</th><th class="num">Margen</th></tr></thead>
       <tbody>${prods.map(p => { const c = costoDe(p), cb = c * k, v = p[campo] != null ? Number(p[campo]) : null, g = v != null && c ? v - cb : null;
-        return `<tr style="cursor:default"><td class="pcol"><b>${esc(p.nombre)}</b>${!costoLitro(p) ? '<br><small style="color:var(--a)">falta receta o litros</small>' : ''}</td>
+        return `<tr style="cursor:default"><td class="pcol"><b>${esc(p.nombre)}</b>${!costoLitro(p) ? `<br><small style="color:var(--a)">${C.receta.some(r => r.producto_id === p.id) ? 'falta: litros que salen' : 'falta la receta'}</small>` : ''}</td>
           <td class="num muted">${costoLitro(p) ? fmt$(c, d) : '—'}</td>
           <td class="num">${costoLitro(p) ? fmt$(cb, d) : '—'}</td>
           <td class="num"><input class="tin" data-pv="${campo}" data-p="${p.id}" inputmode="decimal" value="${v != null ? fmtN(v) : ''}" placeholder="0,00"></td>
