@@ -153,6 +153,37 @@ th{background:#f8f9fb;color:#475467;font-weight:600;font-size:13px}
   .kpis{grid-template-columns:1fr 1fr}
   .topbar{padding:16px 14px 6px}
 }
+
+/* Reporte PDF */
+#reporte{display:none}
+@media print{
+  @page{size:A4;margin:14mm 12mm}
+  body.imprimir{background:#fff}
+  body.imprimir #app, body.imprimir .toast, body.imprimir .modal{display:none!important}
+  body.imprimir #reporte{display:block;font-family:Inter,-apple-system,Segoe UI,Roboto,sans-serif;color:#101828;font-size:11px}
+  .rp-head{display:flex;align-items:center;gap:16px;border-bottom:3px solid #0b1d5e;padding-bottom:12px;margin-bottom:14px}
+  .rp-head img{height:58px}
+  .rp-head h1{margin:0;font-size:22px;color:#0b1d5e;letter-spacing:-.02em}
+  .rp-sub{color:#667085;font-size:11px;margin-top:2px}
+  #reporte h2{font-size:14px;color:#0b1d5e;margin:16px 0 6px;border-left:4px solid #66ae3c;padding-left:8px}
+  #reporte h3{font-size:12px;margin:12px 0 4px}
+  #reporte h3 span{font-weight:400;color:#667085}
+  .rp-salto{break-before:page}
+  .rp-t{width:100%;border-collapse:collapse;margin-bottom:6px;break-inside:auto}
+  .rp-t th{background:#0b1d5e!important;color:#fff!important;text-align:left;padding:6px 7px;font-size:10px;-webkit-print-color-adjust:exact;print-color-adjust:exact;border:0}
+  .rp-t td{padding:5px 7px;border-bottom:1px solid #e4e7ec;border-left:0;border-right:0;border-top:0;white-space:normal}
+  .rp-t tr:nth-child(even) td{background:#f8f9fb!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .rp-t tr.rp-tot td{background:#eef6e8!important;font-weight:700;border-top:2px solid #66ae3c;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .rp-bloque{break-inside:avoid}
+  .rp-t .n{text-align:right}
+  .rp-t tr{break-inside:avoid}
+  .rp-kpi{display:flex;gap:10px;margin-bottom:6px}
+  .rp-kpi div{flex:1;border:1px solid #e4e7ec;border-radius:8px;padding:8px 10px}
+  .rp-kpi small{display:block;color:#667085;font-size:9px}
+  .rp-kpi b{font-size:14px}
+  .rp-nota{color:#667085;font-size:10px}
+  .rp-foot{margin-top:18px;border-top:1px solid #e4e7ec;padding-top:6px;color:#98a2b3;font-size:9px;text-align:center}
+}
 </style>
 </head>
 <body>
@@ -824,20 +855,23 @@ function pintarCostos() {
   const v = C.vista;
   $('#am').innerHTML = `
     <div class="card hero">
-      <div style="font-size:13px;color:#aeb6cf;margin-bottom:10px">Cambia el % y todos los precios de pago en Bs se recalculan solos</div>
+      <div style="font-size:13px;color:#aeb6cf;margin-bottom:10px">La materia prima se paga en $ y se vende en Bs. Cambia el % y todos los costos y ganancias se recalculan solos</div>
       <div class="grid2">
-        <div><label style="margin-top:0">Diferencial pago en Bs %</label><input id="cajuste" inputmode="decimal" value="${fmtN(C.ajuste)}" style="font-weight:700;font-size:20px"></div>
+        <div><label style="margin-top:0">Diferencial Bs / $ %</label><input id="cajuste" inputmode="decimal" value="${fmtN(C.ajuste)}" style="font-weight:700;font-size:20px"></div>
       </div>
     </div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
     <div class="segs" id="cvista">
       ${[['precios', 'Precios'], ['recetas', 'Recetas'], ['materias', 'Materias primas'], ['envasado', 'Envasado']].map(([k, t]) => `<button type="button" data-v="${k}" class="${v === k ? 'on' : ''}">${t}</button>`).join('')}
     </div>
+    <button class="btn sec sm" id="cpdf" style="padding:10px 14px">⤓ Exportar PDF</button></div>
     <div id="cbody"></div>`;
   const guardarCfg = async (clave, val) => {
     const { error } = await sb.from('ed_config').upsert({ clave, valor: val });
     if (error) toast(errMsg(error));
   };
   $('#cajuste').onchange = () => { const n = num($('#cajuste').value) ?? 0; C.ajuste = n; guardarCfg('costos_ajuste', n); pintarVista(); toast(`Diferencial en ${fmtN(n)}%`); };
+  $('#cpdf').onclick = exportarCostos;
   document.querySelectorAll('#cvista button').forEach(b => b.onclick = () => { C.vista = b.dataset.v; document.querySelectorAll('#cvista button').forEach(x => x.classList.toggle('on', x === b)); pintarVista(); });
   pintarVista();
 }
@@ -850,23 +884,21 @@ function vPrecios() {
   const prods = C.productos.filter(p => !esInterno(p));
   const pct = (g, v) => v ? (g / v * 100).toLocaleString('es-VE', { maximumFractionDigits: 1 }) + '%' : '';
   const col = g => g < 0 ? 'var(--r)' : 'var(--g)';
-  const bs = x => x ? fmt$(x * k, d0) : '';
-  let d0 = 2;
-  const tabla = (titulo, nota, campo, costoDe, d) => (d0 = d, '') + `
+  const tabla = (titulo, nota, campo, costoDe, d) => `
     <div class="card"><h2 style="margin-bottom:2px">${titulo}</h2><p class="muted" style="margin:0 0 10px">${nota}</p>
     <div class="xl"><table>
-      <thead><tr><th class="pcol">Producto</th><th class="num">Costo $</th><th class="num">Precio en $</th><th class="num">Ganancia $</th><th class="num">Margen</th><th class="num">Precio pago en Bs</th></tr></thead>
-      <tbody>${prods.map(p => { const c = costoDe(p), v = p[campo] != null ? Number(p[campo]) : null, g = v != null && c ? v - c : null;
+      <thead><tr><th class="pcol">Producto</th><th class="num">Costo ($)</th><th class="num">Costo + ${fmtN(C.ajuste)}% ($)</th><th class="num">Precio de venta ($)</th><th class="num">Ganancia ($)</th><th class="num">Margen</th></tr></thead>
+      <tbody>${prods.map(p => { const c = costoDe(p), cb = c * k, v = p[campo] != null ? Number(p[campo]) : null, g = v != null && c ? v - cb : null;
         return `<tr style="cursor:default"><td class="pcol"><b>${esc(p.nombre)}</b>${!costoLitro(p) ? '<br><small style="color:var(--a)">falta receta o litros</small>' : ''}</td>
           <td class="num muted">${costoLitro(p) ? fmt$(c, d) : '—'}</td>
+          <td class="num">${costoLitro(p) ? fmt$(cb, d) : '—'}</td>
           <td class="num"><input class="tin" data-pv="${campo}" data-p="${p.id}" inputmode="decimal" value="${v != null ? fmtN(v) : ''}" placeholder="0,00"></td>
           <td class="num"><b style="color:${col(g)}">${g != null ? fmt$(g, d) : ''}</b></td>
-          <td class="num">${g != null ? pct(g, v) : ''}</td>
-          <td class="num">${bs(v)}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+          <td class="num">${g != null ? pct(g, v) : ''}</td></tr>`; }).join('')}</tbody></table></div></div>`;
   $('#cbody').innerHTML = `
-    ${tabla('Recarga · por litro', 'Escribe tu precio de venta por litro. La ganancia y el margen salen solos.', 'precio_granel', p => costoLitro(p), 3)}
+    ${tabla('Recarga · por litro', 'Escribe tu precio final de venta por litro (se cobra en Bs, se anota en $).', 'precio_granel', p => costoLitro(p), 3)}
     ${tabla('Envasado · caja x12', `Costo = 12 litros + envase y etiqueta por unidad + embalaje y pega por caja (${fmt$(12 * costoEnvase(), 3)} por caja).`, 'precio_caja', p => costoCaja(p), 2)}
-    <p class="muted">Precio pago en Bs = tu precio en $ + ${fmtN(C.ajuste)}% de diferencial. Todo en dólares.</p>`;
+    <p class="muted">La materia prima se paga en $ y se vende en Bs, por eso la ganancia se mide contra el costo + ${fmtN(C.ajuste)}% de diferencial.</p>`;
   document.querySelectorAll('[data-pv]').forEach(i => i.onchange = async () => {
     const n = i.value.trim() === '' ? null : num(i.value);
     if (n !== null && n < 0) return toast('Precio inválido');
@@ -1027,7 +1059,7 @@ async function tabVentas() {
     const cl = v && v.costo_litro != null ? Number(v.costo_litro) : costoLitro(p);
     const ce = v && v.costo_envase != null ? Number(v.costo_envase) : costoEnvase();
     const lg = Number(v?.litros_granel || 0), cj = Number(v?.cajas || 0), vend = Number(v?.vendido_usd || 0);
-    const litros = lg + cj * 12, costo = lg * cl + cj * 12 * (cl + ce);
+    const litros = lg + cj * 12, costo = (lg * cl + cj * 12 * (cl + ce)) * aj();
     return { lg, cj, litros, vend, costo, gan: vend - costo, sinCosto: !cl && litros > 0 };
   };
   const filas = C.productos.filter(p => !esInterno(p)).map(p => ({ p, v: delMes(p.id), c: calc(delMes(p.id), p) }));
@@ -1041,7 +1073,7 @@ async function tabVentas() {
   const lit = n => Number(n).toLocaleString('es-VE', { maximumFractionDigits: 1 }) + ' L';
   $('#am').innerHTML = `
     <div class="card"><div class="grid2"><div><label style="margin-top:0">Mes</label><input type="month" id="vmes" value="${mesVentas}"></div>
-      <div class="muted" style="align-self:end;font-size:13px">Anota lo vendido de cada producto. Costo y ganancia salen solos.</div></div></div>
+      <div style="align-self:end;display:flex;gap:10px;align-items:center;justify-content:space-between"><span class="muted" style="font-size:13px">Anota lo vendido de cada producto. Costo y ganancia salen solos.</span><button class="btn sec sm" id="vpdf" style="white-space:nowrap">⤓ Exportar PDF</button></div></div></div>
     <div class="kpis">
       <div class="kpi"><small>Litros vendidos</small><b>${lit(T.litros)}</b></div>
       <div class="kpi"><small>Vendido</small><b>${fmt$(T.vend)}</b></div>
@@ -1049,7 +1081,7 @@ async function tabVentas() {
       <div class="kpi" style="background:${T.gan < 0 ? 'var(--r2)' : 'var(--g2)'}"><small>Ganancia</small><b style="color:${colorG(T.gan)}">${fmt$(T.gan)}</b><small>${pct(T.gan, T.vend)}</small></div>
     </div>
     <div class="xl"><table>
-      <thead><tr><th class="pcol">Producto</th><th class="num">Litros granel</th><th class="num">Cajas x12</th><th class="num">Litros total</th><th class="num">Vendido $</th><th class="num">Costo $</th><th class="num">Ganancia $</th><th class="num">Margen</th></tr></thead>
+      <thead><tr><th class="pcol">Producto</th><th class="num">Litros granel</th><th class="num">Cajas x12</th><th class="num">Litros total</th><th class="num">Vendido ($)</th><th class="num">Costo + dif. ($)</th><th class="num">Ganancia $</th><th class="num">Margen</th></tr></thead>
       <tbody>${filas.map(({ p, c }) => `<tr style="cursor:default"><td class="pcol"><b>${esc(p.nombre)}</b>${c.sinCosto ? '<br><small style="color:var(--a)">sin receta: costo 0</small>' : ''}</td>
         <td class="num"><input class="tin" data-vf="litros_granel" data-p="${p.id}" inputmode="decimal" value="${c.lg ? fmtN(c.lg) : ''}" placeholder="0"></td>
         <td class="num"><input class="tin" data-vf="cajas" data-p="${p.id}" inputmode="decimal" value="${c.cj ? fmtN(c.cj) : ''}" placeholder="0" style="width:70px"></td>
@@ -1060,11 +1092,21 @@ async function tabVentas() {
         <td class="num">${c.vend ? pct(c.gan, c.vend) : ''}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td class="pcol">Total</td><td></td><td></td><td class="num">${lit(T.litros)}</td><td class="num">${fmt$(T.vend)}</td><td class="num">${fmt$(T.costo)}</td><td class="num" style="color:${colorG(T.gan)}">${fmt$(T.gan)}</td><td class="num">${pct(T.gan, T.vend)}</td></tr></tfoot>
     </table></div>
-    <p class="muted">El costo usa los costos que tenías cuando anotaste cada producto, así los meses pasados no cambian si suben las materias primas.</p>
+    <p class="muted">Costo + dif. = costo de materia prima y envasado + el diferencial Bs/$ (${fmtN(C.ajuste)}%). Usa los costos que tenías cuando anotaste cada producto, así los meses pasados no cambian si suben las materias primas.</p>
     ${Object.keys(meses).length ? `<div class="card"><h2>Resumen por mes</h2><div class="xl"><table>
       <thead><tr><th>Mes</th><th class="num">Litros</th><th class="num">Vendido</th><th class="num">Costo</th><th class="num">Ganancia</th><th class="num">Margen</th></tr></thead>
       <tbody>${Object.keys(meses).sort().reverse().map(k => { const m = meses[k]; return `<tr data-m="${k.slice(0, 7)}"><td style="text-transform:capitalize">${nomMes(k)}</td><td class="num">${lit(m.litros)}</td><td class="num">${fmt$(m.vend)}</td><td class="num">${fmt$(m.costo)}</td><td class="num" style="color:${colorG(m.gan)}"><b>${fmt$(m.gan)}</b></td><td class="num">${pct(m.gan, m.vend)}</td></tr>`; }).join('')}</tbody>
     </table></div></div>` : ''}`;
+  $('#vpdf').onclick = () => {
+    const cab = [{ t: 'Producto' }, { t: 'Litros granel', n: 1 }, { t: 'Cajas x12', n: 1 }, { t: 'Litros total', n: 1 }, { t: 'Vendido $', n: 1 }, { t: 'Costo $', n: 1 }, { t: 'Ganancia $', n: 1 }, { t: 'Margen', n: 1 }];
+    const usadas = filas.filter(f => f.c.litros || f.c.vend);
+    let h = `<div class="rp-kpi"><div><small>Litros vendidos</small><b>${lit(T.litros)}</b></div><div><small>Vendido</small><b>${fmt$(T.vend)}</b></div><div><small>Costo</small><b>${fmt$(T.costo)}</b></div><div><small>Ganancia</small><b>${fmt$(T.gan)} · ${pct(T.gan, T.vend)}</b></div></div>`;
+    h += `<h2 style="text-transform:capitalize">${nomMes(mesDate)}</h2>` + rpTabla(cab, (usadas.length ? usadas : filas).map(({ p, c }) => [`<b>${esc(p.nombre)}</b>`, c.lg ? fmtN(c.lg) : '', c.cj ? fmtN(c.cj) : '', c.litros ? lit(c.litros) : '', c.vend ? fmt$(c.vend) : '', c.costo ? fmt$(c.costo) : '', c.vend || c.costo ? fmt$(c.gan) : '', c.vend ? pct(c.gan, c.vend) : '']),
+      ['<b>Total</b>', '', '', `<b>${lit(T.litros)}</b>`, `<b>${fmt$(T.vend)}</b>`, `<b>${fmt$(T.costo)}</b>`, `<b>${fmt$(T.gan)}</b>`, `<b>${pct(T.gan, T.vend)}</b>`]);
+    if (Object.keys(meses).length) h += `<h2>Resumen por mes</h2>` + rpTabla([{ t: 'Mes' }, { t: 'Litros', n: 1 }, { t: 'Vendido', n: 1 }, { t: 'Costo', n: 1 }, { t: 'Ganancia', n: 1 }, { t: 'Margen', n: 1 }],
+      Object.keys(meses).sort().reverse().map(k2 => { const x = meses[k2]; return [`<span style="text-transform:capitalize">${nomMes(k2)}</span>`, lit(x.litros), fmt$(x.vend), fmt$(x.costo), fmt$(x.gan), pct(x.gan, x.vend)]; }));
+    imprimirReporte('Ventas del mes', h);
+  };
   $('#vmes').onchange = () => { if ($('#vmes').value) { mesVentas = $('#vmes').value; tabVentas(); } };
   document.querySelectorAll('#am tr[data-m]').forEach(tr => tr.onclick = () => { mesVentas = tr.dataset.m; tabVentas(); window.scrollTo(0, 0); });
   document.querySelectorAll('[data-vf]').forEach(i => i.onchange = async () => {
@@ -1077,6 +1119,62 @@ async function tabVentas() {
     if (error) return toast(errMsg(error));
     const y = window.scrollY; await tabVentas(); window.scrollTo(0, y);
   });
+}
+
+// ----- Exportar a PDF -----
+function imprimirReporte(titulo, cuerpo) {
+  let r = document.getElementById('reporte');
+  if (!r) { r = document.createElement('div'); r.id = 'reporte'; document.body.appendChild(r); }
+  const fecha = new Date().toLocaleString('es-VE', { timeZone: TZ, day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  r.innerHTML = `<div class="rp-head"><img src="logo.png" alt="Eco House"><div><h1>${esc(titulo)}</h1><div class="rp-sub">Eco House Anzoátegui · ${fecha}</div></div></div>${cuerpo}
+    <div class="rp-foot">Documento interno · Operaciones Eco House</div>`;
+  document.body.classList.add('imprimir');
+  const fin = () => { document.body.classList.remove('imprimir'); window.removeEventListener('afterprint', fin); };
+  window.addEventListener('afterprint', fin);
+  const img = r.querySelector('img');
+  const ir = () => setTimeout(() => { window.print(); setTimeout(fin, 1500); }, 150);
+  if (img.complete) ir(); else { img.onload = ir; img.onerror = ir; }
+}
+const rpTabla = (cab, filas, pie) => `<table class="rp-t"><thead><tr>${cab.map(c => `<th${c.n ? ' class="n"' : ''}>${c.t}</th>`).join('')}</tr></thead><tbody>${filas.map(f => `<tr>${f.map((v, i) => `<td${cab[i].n ? ' class="n"' : ''}>${v ?? ''}</td>`).join('')}</tr>`).join('')}${pie ? `<tr class="rp-tot">${pie.map((v, i) => `<td${cab[i].n ? ' class="n"' : ''}>${v ?? ''}</td>`).join('')}</tr>` : ''}</tbody></table>`;
+
+function exportarCostos() {
+  const ops = [['precios', 'Precios y ganancia', true], ['recetas', 'Recetas de cada producto', true], ['materias', 'Materias primas', true], ['envasado', 'Envasado', true]];
+  const m = modal(`<h2>Exportar PDF</h2><p class="muted" style="margin-top:-4px">Elige qué quieres en el reporte</p>
+    ${ops.map(([k, t, on]) => `<label style="display:flex;align-items:center;gap:10px;font-weight:500;margin:10px 0"><input type="checkbox" data-sec="${k}" ${on ? 'checked' : ''} style="width:20px;height:20px"> ${t}</label>`).join('')}
+    <div class="row" style="margin-top:14px"><button class="btn sec" id="exx">Cancelar</button><button class="btn" id="exok">Crear PDF</button></div>`);
+  m.querySelector('#exx').onclick = () => m.remove();
+  m.querySelector('#exok').onclick = () => {
+    const sel = [...m.querySelectorAll('[data-sec]:checked')].map(x => x.dataset.sec);
+    if (!sel.length) return toast('Elige al menos una sección');
+    m.remove();
+    const k = aj(), prods = C.productos.filter(p => !esInterno(p));
+    const pct = (g, v) => v ? (g / v * 100).toLocaleString('es-VE', { maximumFractionDigits: 1 }) + '%' : '';
+    let h = `<div class="rp-kpi"><div><small>Diferencial Bs / $</small><b>${fmtN(C.ajuste)}%</b></div><div><small>Envasado por caja</small><b>${fmt$(12 * costoEnvase(), 2)}</b></div><div><small>Productos con receta</small><b>${prods.filter(p => costoLitro(p)).length} de ${prods.length}</b></div></div>`;
+    if (sel.includes('precios')) {
+      const fila = (p, c, v, d) => { const g = v != null && c ? v - c * k : null; return [`<b>${esc(p.nombre)}</b>`, c ? fmt$(c, d) : '—', c ? fmt$(c * k, d) : '—', v != null ? fmt$(v, d) : '', g != null ? fmt$(g, d) : '', g != null ? pct(g, v) : '']; };
+      const cab = [{ t: 'Producto' }, { t: 'Costo ($)', n: 1 }, { t: `Costo + ${fmtN(C.ajuste)}% ($)`, n: 1 }, { t: 'Precio de venta ($)', n: 1 }, { t: 'Ganancia ($)', n: 1 }, { t: 'Margen', n: 1 }];
+      h += `<h2>Recarga · por litro</h2>` + rpTabla(cab, prods.map(p => fila(p, costoLitro(p), p.precio_granel != null ? Number(p.precio_granel) : null, 3)));
+      h += `<h2>Envasado · caja x12</h2>` + rpTabla(cab, prods.map(p => fila(p, costoLitro(p) ? costoCaja(p) : 0, p.precio_caja != null ? Number(p.precio_caja) : null, 2)));
+      h += `<p class="rp-nota">La materia prima se paga en $ y se vende en Bs: la ganancia se mide contra el costo + ${fmtN(C.ajuste)}% de diferencial.</p>`;
+    }
+    if (sel.includes('recetas')) {
+      h += `<h2 class="rp-salto">Recetas</h2>`;
+      C.productos.forEach(p => {
+        const rs = C.receta.filter(r => r.producto_id === p.id); if (!rs.length) return;
+        const lote = costoLote(p.id);
+        h += `<div class="rp-bloque"><h3>${esc(p.nombre)} <span>${p.litros_lote ? `· ${fmtN(Number(p.litros_lote))} L por preparación · ${fmt$(costoLitro(p), 4)} por litro` : '· falta cuántos litros salen'}</span></h3>` +
+          rpTabla([{ t: 'Materia prima' }, { t: 'Cantidad', n: 1 }, { t: 'Precio unitario', n: 1 }, { t: 'Subtotal $', n: 1 }],
+            rs.map(r => { const mt = matPorId(r.materia_id); return [esc(mt?.nombre || '?'), `${fmtN(Number(r.cantidad))} ${esc(mt?.unidad || '')}`, fmt$(matPrecio(mt), 4), fmt$(Number(r.cantidad) * matPrecio(mt))]; }),
+            ['<b>Costo de la preparación</b>', '', '', `<b>${fmt$(lote)}</b>`]) + '</div>';
+      });
+    }
+    if (sel.includes('materias')) h += `<h2 class="rp-salto">Materias primas</h2>` + rpTabla([{ t: 'Materia prima' }, { t: 'Unidad' }, { t: 'Precio $ por unidad', n: 1 }],
+      C.materias.map(mt => [esc(mt.nombre), esc(mt.unidad), mt.producto_id ? fmt$(matPrecio(mt), 4) + ' (de su receta)' : fmt$(Number(mt.precio), 4)]));
+    if (sel.includes('envasado')) h += `<h2>Envasado</h2>` + rpTabla([{ t: 'Insumo' }, { t: 'Costo $', n: 1 }, { t: 'Rinde', n: 1 }, { t: 'Por unidad $', n: 1 }],
+      C.envasado.map(x => [esc(x.nombre), fmt$(Number(x.costo), 3), fmtN(Number(x.rinde)), fmt$(Number(x.costo) / Number(x.rinde || 1), 4)]),
+      ['<b>Total por unidad</b>', '', '', `<b>${fmt$(costoEnvase(), 4)}</b>`]);
+    imprimirReporte('Costos y precios', h);
+  };
 }
 
 // ----- Ajustes -----
