@@ -803,10 +803,17 @@ async function cargarCostos() {
   if (!C.prodSel && C.productos.length) C.prodSel = C.productos[0].id;
 }
 const matPorId = id => C.materias.find(x => x.id === id);
-const costoLote = pid => C.receta.filter(r => r.producto_id === pid).reduce((s, r) => s + Number(r.cantidad) * Number(matPorId(r.materia_id)?.precio || 0), 0);
+const esInterno = p => C.materias.some(m => m.producto_id === p.id);
+const matPrecio = (m, prof = 0) => {
+  if (!m) return 0;
+  if (m.producto_id && prof < 3) { const p = C.productos.find(x => x.id === m.producto_id); if (p && p.litros_lote) return costoLote(p.id, prof + 1) / Number(p.litros_lote); }
+  return Number(m.precio || 0);
+};
+const costoLote = (pid, prof = 0) => C.receta.filter(r => r.producto_id === pid).reduce((s, r) => s + Number(r.cantidad) * matPrecio(matPorId(r.materia_id), prof), 0);
 const costoLitro = p => p.litros_lote ? costoLote(p.id) / Number(p.litros_lote) : 0;
 const costoEnvase = () => C.envasado.reduce((s, x) => s + Number(x.costo) / Number(x.rinde || 1), 0);
 const aj = () => 1 + (Number(C.ajuste) || 0) / 100;
+const costoCaja = p => 12 * costoLitro(p) + 12 * costoEnvase();
 
 async function tabCostos() {
   $('#am').innerHTML = '<div class="muted">Cargando costos…</div>';
@@ -820,7 +827,7 @@ function pintarCostos() {
       <div style="font-size:13px;color:#aeb6cf;margin-bottom:10px">Cambia la tasa o el % y todos los precios se recalculan solos</div>
       <div class="grid2">
         <div><label style="margin-top:0">Tasa BCV (Bs por $)</label><input id="ctasa" inputmode="decimal" placeholder="Ej: 250,50" value="${C.tasa ? fmtN(C.tasa) : ''}" style="font-weight:700;font-size:20px"></div>
-        <div><label style="margin-top:0">Ajuste cambiario %</label><input id="cajuste" inputmode="decimal" value="${fmtN(C.ajuste)}" style="font-weight:700;font-size:20px"></div>
+        <div><label style="margin-top:0">Diferencial Bs / $ %</label><input id="cajuste" inputmode="decimal" value="${fmtN(C.ajuste)}" style="font-weight:700;font-size:20px"></div>
       </div>
     </div>
     <div class="segs" id="cvista">
@@ -832,7 +839,7 @@ function pintarCostos() {
     if (error) toast(errMsg(error));
   };
   $('#ctasa').onchange = () => { const n = num($('#ctasa').value); C.tasa = n; guardarCfg('costos_tasa', n); pintarVista(); toast('Tasa guardada'); };
-  $('#cajuste').onchange = () => { const n = num($('#cajuste').value) ?? 0; C.ajuste = n; guardarCfg('costos_ajuste', n); pintarVista(); toast(`Ajuste en ${fmtN(n)}%`); };
+  $('#cajuste').onchange = () => { const n = num($('#cajuste').value) ?? 0; C.ajuste = n; guardarCfg('costos_ajuste', n); pintarVista(); toast(`Diferencial en ${fmtN(n)}%`); };
   document.querySelectorAll('#cvista button').forEach(b => b.onclick = () => { C.vista = b.dataset.v; document.querySelectorAll('#cvista button').forEach(x => x.classList.toggle('on', x === b)); pintarVista(); });
   pintarVista();
 }
@@ -841,25 +848,34 @@ function pintarVista() {
 }
 
 function vPrecios() {
-  const env = costoEnvase(), k = aj(), t = C.tasa;
-  const bs = x => t ? fmtBs(x * t) : '<span class="muted">—</span>';
-  const filas = C.productos.map(p => {
-    const cl = costoLitro(p);
-    if (!cl) return `<tr data-p="${p.id}"><td class="pcol"><b>${esc(p.nombre)}</b></td><td colspan="7" class="muted">Falta la receta · toca para llenarla</td></tr>`;
-    const g = cl * k, u = (cl + env) * k, c = u * 12;
-    return `<tr data-p="${p.id}"><td class="pcol"><b>${esc(p.nombre)}</b></td>
-      <td class="num muted">${fmt$(cl, 3)}</td>
-      <td class="num" style="background:var(--v2)"><b>${fmt$(g)}</b></td><td class="num" style="background:var(--v2)">${bs(g)}</td>
-      <td class="num"><b>${fmt$(u)}</b></td><td class="num">${bs(u)}</td>
-      <td class="num" style="background:var(--g2)"><b>${fmt$(c)}</b></td><td class="num" style="background:var(--g2)"><b>${bs(c)}</b></td></tr>`;
-  }).join('');
+  const k = aj(), t = C.tasa;
+  const prods = C.productos.filter(p => !esInterno(p));
+  const pct = (g, v) => v ? (g / v * 100).toLocaleString('es-VE', { maximumFractionDigits: 1 }) + '%' : '';
+  const col = g => g < 0 ? 'var(--r)' : 'var(--g)';
+  const bs = x => x ? (t ? fmtBs(x * k * t) : fmt$(x * k)) : '';
+  const tabla = (titulo, nota, campo, costoDe, d) => `
+    <div class="card"><h2 style="margin-bottom:2px">${titulo}</h2><p class="muted" style="margin:0 0 10px">${nota}</p>
+    <div class="xl"><table>
+      <thead><tr><th class="pcol">Producto</th><th class="num">Costo $</th><th class="num">Precio venta $</th><th class="num">Ganancia $</th><th class="num">Margen</th><th class="num">${t ? 'Precio Bs' : 'Precio con dif. $'}</th></tr></thead>
+      <tbody>${prods.map(p => { const c = costoDe(p), v = p[campo] != null ? Number(p[campo]) : null, g = v != null && c ? v - c : null;
+        return `<tr style="cursor:default"><td class="pcol"><b>${esc(p.nombre)}</b>${!costoLitro(p) ? '<br><small style="color:var(--a)">falta receta o litros</small>' : ''}</td>
+          <td class="num muted">${costoLitro(p) ? fmt$(c, d) : '—'}</td>
+          <td class="num"><input class="tin" data-pv="${campo}" data-p="${p.id}" inputmode="decimal" value="${v != null ? fmtN(v) : ''}" placeholder="0,00"></td>
+          <td class="num"><b style="color:${col(g)}">${g != null ? fmt$(g, d) : ''}</b></td>
+          <td class="num">${g != null ? pct(g, v) : ''}</td>
+          <td class="num">${bs(v)}</td></tr>`; }).join('')}</tbody></table></div></div>`;
   $('#cbody').innerHTML = `
     ${!t ? '<div class="warn" style="margin-bottom:10px">Pon la tasa BCV arriba para ver los precios en bolívares.</div>' : ''}
-    <div class="xl"><table>
-      <thead><tr><th class="pcol">Producto</th><th class="num">Costo litro</th><th class="num">Granel $/L</th><th class="num">Granel Bs/L</th><th class="num">Unidad 1L $</th><th class="num">Unidad 1L Bs</th><th class="num">Caja x12 $</th><th class="num">Caja x12 Bs</th></tr></thead>
-      <tbody>${filas}</tbody></table></div>
-    <p class="muted">Precio = costo + ${fmtN(C.ajuste)}% de ajuste. Unidad y caja incluyen envase, tapa, etiqueta y caja (${fmt$(env, 3)} por unidad). Desliza la tabla a la derecha para ver todo.</p>`;
-  document.querySelectorAll('#cbody tr[data-p]').forEach(tr => tr.onclick = () => { C.prodSel = +tr.dataset.p; C.vista = 'recetas'; pintarCostos(); });
+    ${tabla('Recarga · por litro', 'Escribe tu precio de venta por litro. La ganancia y el margen salen solos.', 'precio_granel', p => costoLitro(p), 3)}
+    ${tabla('Envasado · caja x12', `Costo = 12 litros + envase y etiqueta por unidad + embalaje y pega por caja (${fmt$(12 * costoEnvase(), 3)} por caja).`, 'precio_caja', p => costoCaja(p), 2)}
+    <p class="muted">El precio en Bs es tu precio de venta + ${fmtN(C.ajuste)}% de diferencial${t ? ', por la tasa BCV' : ''}.</p>`;
+  document.querySelectorAll('[data-pv]').forEach(i => i.onchange = async () => {
+    const n = i.value.trim() === '' ? null : num(i.value);
+    if (n !== null && n < 0) return toast('Precio inválido');
+    const { error } = await sb.from('ec_productos').update({ [i.dataset.pv]: n }).eq('id', +i.dataset.p);
+    if (error) return toast(errMsg(error));
+    C.productos.find(x => x.id === +i.dataset.p)[i.dataset.pv] = n; vPrecios(); toast('Precio guardado');
+  });
 }
 
 function vRecetas() {
@@ -881,7 +897,7 @@ function vRecetas() {
         <thead><tr><th>Materia prima</th><th class="num">Cantidad</th><th class="num">Costo $</th><th></th></tr></thead>
         <tbody>${filas.map(r => { const m = matPorId(r.materia_id); return `<tr style="cursor:default"><td>${esc(m?.nombre || '?')}</td>
           <td class="num"><input class="tin" data-rc="${r.id}" inputmode="decimal" value="${fmtN(r.cantidad)}"> ${esc(m?.unidad || '')}</td>
-          <td class="num">${fmt$(Number(r.cantidad) * Number(m?.precio || 0))}</td>
+          <td class="num">${fmt$(Number(r.cantidad) * matPrecio(m))}</td>
           <td><button class="btn sec sm" data-rdel="${r.id}" style="color:var(--r)">✕</button></td></tr>`; }).join('')}</tbody>
         <tfoot><tr><td colspan="2">Costo de la preparación</td><td class="num">${fmt$(lote)}</td><td></td></tr></tfoot></table></div>`
         : '<p class="muted">Todavía no tiene materias primas.</p>'}
@@ -936,7 +952,7 @@ function vMaterias() {
       ${C.materias.length ? `<div class="xl"><table>
         <thead><tr><th>Materia prima</th><th>Unidad</th><th class="num">Precio $ por unidad</th><th></th></tr></thead>
         <tbody>${C.materias.map(m => `<tr style="cursor:default"><td><b>${esc(m.nombre)}</b></td><td>${esc(m.unidad)}</td>
-          <td class="num"><input class="tin" data-mp="${m.id}" inputmode="decimal" value="${fmtN(m.precio)}"></td>
+          <td class="num">${m.producto_id ? `<b>${fmt$(matPrecio(m), 4)}</b><br><small class="muted">sale de su receta</small>` : `<input class="tin" data-mp="${m.id}" inputmode="decimal" value="${fmtN(m.precio)}">`}</td>
           <td><button class="btn sec sm" data-mdel="${m.id}" style="color:var(--r)">✕</button></td></tr>`).join('')}</tbody></table></div>`
         : '<p class="muted">Todavía no hay materias primas.</p>'}
       <h3>Agregar materia prima</h3>
@@ -970,8 +986,8 @@ function vEnvasado() {
   const tot = costoEnvase();
   $('#cbody').innerHTML = `
     <div class="card">
-      <h2>Envasado (por unidad de 1 L)</h2>
-      <p class="muted" style="margin-top:-4px">“Rinde” es para cuántas unidades alcanza: la caja rinde 12.</p>
+      <h2>Envasado</h2>
+      <p class="muted" style="margin-top:-4px">“Rinde” es para cuántas unidades alcanza: lo que va por caja rinde 12.</p>
       <div class="xl"><table>
         <thead><tr><th>Insumo</th><th class="num">Costo $</th><th class="num">Rinde</th><th class="num">Por unidad</th></tr></thead>
         <tbody>${C.envasado.map(x => `<tr style="cursor:default"><td><b>${esc(x.nombre)}</b></td>
@@ -1016,7 +1032,7 @@ async function tabVentas() {
     const litros = lg + cj * 12, costo = lg * cl + cj * 12 * (cl + ce);
     return { lg, cj, litros, vend, costo, gan: vend - costo, sinCosto: !cl && litros > 0 };
   };
-  const filas = C.productos.map(p => ({ p, v: delMes(p.id), c: calc(delMes(p.id), p) }));
+  const filas = C.productos.filter(p => !esInterno(p)).map(p => ({ p, v: delMes(p.id), c: calc(delMes(p.id), p) }));
   const T = filas.reduce((a, f) => ({ litros: a.litros + f.c.litros, vend: a.vend + f.c.vend, costo: a.costo + f.c.costo, gan: a.gan + f.c.gan }), { litros: 0, vend: 0, costo: 0, gan: 0 });
   const pct = (g, v) => v ? (g / v * 100).toLocaleString('es-VE', { maximumFractionDigits: 1 }) + '%' : '—';
   const colorG = g => g < 0 ? 'var(--r)' : 'var(--g)';
