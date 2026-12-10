@@ -401,7 +401,7 @@ function editarNota(n, despues) {
 
 // ---------- DESPACHAR (vigilante y admin) ----------
 let form = null;
-const DELIVERY = ['José', 'Abelardo'];
+const DELIVERY = ['José', 'Abelardo', 'Elías'];
 function nuevoForm() { form = { id: uuid(), entrega: null, foto: null, fotoURL: null }; }
 async function showVigilante() { nuevoForm(); renderVigilante(); }
 function paso(n, txt) { return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="background:var(--v);color:#fff;border-radius:99px;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:14px">${n}</span><b>${txt}</b></div>`; }
@@ -466,7 +466,7 @@ function renderVigilante() {
       chips.innerHTML = DELIVERY.map(n => `<button type="button" class="chip" data-rec="${esc(n)}" style="border:2px solid var(--b);font-size:17px;padding:10px 18px">${esc(n)}</button>`).join('');
       chips.querySelectorAll('[data-rec]').forEach(x => x.onclick = () => { $('#vrec').value = x.dataset.rec; marcar(); });
       $('#vrec').value = DELIVERY.includes($('#vrec').value) ? $('#vrec').value : '';
-      $('#vrec').placeholder = 'Toca José o Abelardo, o escribe otro nombre';
+      $('#vrec').placeholder = 'Toca un nombre o escribe otro';
     } else {
       chips.innerHTML = '';
       if (DELIVERY.includes($('#vrec').value)) $('#vrec').value = '';
