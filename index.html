@@ -1086,9 +1086,12 @@ function pintarVentas() {
   const calc = (v, p) => {
     const cl = v && v.costo_litro != null ? Number(v.costo_litro) : costoLitro(p);
     const ce = v && v.costo_envase != null ? Number(v.costo_envase) : costoEnvase();
-    const lg = Number(v?.litros_granel || 0), cj = Number(v?.cajas || 0), vend = Number(v?.vendido_usd || 0);
+    const lg = Number(v?.litros_granel || 0), cj = Number(v?.cajas || 0);
+    const pl = v?.precio_litro != null ? Number(v.precio_litro) : (p.precio_granel != null ? Number(p.precio_granel) : null);
+    const pc = v?.precio_caja != null ? Number(v.precio_caja) : (p.precio_caja != null ? Number(p.precio_caja) : null);
+    const vend = (pl != null || pc != null) ? lg * (pl || 0) + cj * (pc || 0) : Number(v?.vendido_usd || 0);
     const litros = lg + cj * 12, costo = (lg * cl + cj * 12 * (cl + ce)) * aj();
-    return { lg, cj, litros, vend, costo, gan: vend - costo, sinCosto: !cl && litros > 0 };
+    return { lg, cj, pl, pc, litros, vend, costo, gan: vend - costo, sinCosto: !cl && litros > 0, sinPrecio: litros > 0 && ((lg && pl == null) || (cj && pc == null)) };
   };
   const filas = C.productos.filter(p => !esInterno(p)).map(p => ({ p, v: delMes(p.id), c: calc(delMes(p.id), p) }));
   const T = filas.reduce((a, f) => ({ litros: a.litros + f.c.litros, vend: a.vend + f.c.vend, costo: a.costo + f.c.costo, gan: a.gan + f.c.gan }), { litros: 0, vend: 0, costo: 0, gan: 0 });
@@ -1101,7 +1104,7 @@ function pintarVentas() {
   const lit = n => Number(n).toLocaleString('es-VE', { maximumFractionDigits: 1 }) + ' L';
   $('#am').innerHTML = `
     <div class="card"><div class="grid2"><div><label style="margin-top:0">Mes</label><input type="month" id="vmes" value="${mesVentas}"></div>
-      <div style="align-self:end;display:flex;gap:10px;align-items:center;justify-content:space-between"><span class="muted" style="font-size:13px">Anota lo vendido de cada producto. Costo y ganancia salen solos.</span><button class="btn sec sm" id="vpdf" style="white-space:nowrap">⤓ Exportar PDF</button></div></div></div>
+      <div style="align-self:end;display:flex;gap:10px;align-items:center;justify-content:space-between"><span class="muted" style="font-size:13px">Anota litros y cajas. El precio sale de Costos y lo puedes cambiar aquí. Vendido, costo y ganancia salen solos.</span><button class="btn sec sm" id="vpdf" style="white-space:nowrap">⤓ Exportar PDF</button></div></div></div>
     <div class="kpis">
       <div class="kpi"><small>Litros vendidos</small><b>${lit(T.litros)}</b></div>
       <div class="kpi"><small>Vendido Bs ($)</small><b>${fmt$(T.vend)}</b></div>
@@ -1109,16 +1112,18 @@ function pintarVentas() {
       <div class="kpi" style="background:${T.gan < 0 ? 'var(--r2)' : 'var(--g2)'}"><small>Ganancia</small><b style="color:${colorG(T.gan)}">${fmt$(T.gan)}</b><small>${pct(T.gan, T.vend)}</small></div>
     </div>
     <div class="xl"><table>
-      <thead><tr><th class="pcol">Producto</th><th class="num">Litros granel</th><th class="num">Cajas x12</th><th class="num">Litros total</th><th class="num">Vendido Bs ($)</th><th class="num">Costo Bs ($)</th><th class="num">Ganancia $</th><th class="num">Margen</th></tr></thead>
+      <thead><tr><th class="pcol">Producto</th><th class="num">Litros granel</th><th class="num">Precio / L Bs ($)</th><th class="num">Cajas x12</th><th class="num">Precio caja Bs ($)</th><th class="num">Litros total</th><th class="num">Vendido Bs ($)</th><th class="num">Costo Bs ($)</th><th class="num">Ganancia $</th><th class="num">Margen</th></tr></thead>
       <tbody>${filas.map(({ p, c }) => `<tr style="cursor:default"><td class="pcol"><b>${esc(p.nombre)}</b>${c.sinCosto ? '<br><small style="color:var(--a)">sin receta: costo 0</small>' : ''}</td>
         <td class="num"><input class="tin" data-vf="litros_granel" data-p="${p.id}" inputmode="decimal" value="${c.lg ? fmtN(c.lg) : ''}" placeholder="0"></td>
+        <td class="num"><input class="tin" data-vf="precio_litro" data-p="${p.id}" inputmode="decimal" value="${c.pl != null ? fmtN(c.pl) : ''}" placeholder="0,00" style="width:80px"></td>
         <td class="num"><input class="tin" data-vf="cajas" data-p="${p.id}" inputmode="decimal" value="${c.cj ? fmtN(c.cj) : ''}" placeholder="0" style="width:70px"></td>
+        <td class="num"><input class="tin" data-vf="precio_caja" data-p="${p.id}" inputmode="decimal" value="${c.pc != null ? fmtN(c.pc) : ''}" placeholder="0,00" style="width:80px"></td>
         <td class="num">${c.litros ? lit(c.litros) : ''}</td>
-        <td class="num"><input class="tin" data-vf="vendido_usd" data-p="${p.id}" inputmode="decimal" value="${c.vend ? fmtN(c.vend) : ''}" placeholder="0"></td>
+        <td class="num"><b>${c.vend ? fmt$(c.vend) : ''}</b>${c.sinPrecio ? '<br><small style="color:var(--a)">falta precio</small>' : ''}</td>
         <td class="num">${c.costo ? fmt$(c.costo) : ''}</td>
         <td class="num"><b style="color:${colorG(c.gan)}">${c.vend || c.costo ? fmt$(c.gan) : ''}</b></td>
         <td class="num">${c.vend ? pct(c.gan, c.vend) : ''}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><td class="pcol">Total</td><td></td><td></td><td class="num">${lit(T.litros)}</td><td class="num">${fmt$(T.vend)}</td><td class="num">${fmt$(T.costo)}</td><td class="num" style="color:${colorG(T.gan)}">${fmt$(T.gan)}</td><td class="num">${pct(T.gan, T.vend)}</td></tr></tfoot>
+      <tfoot><tr><td class="pcol">Total</td><td></td><td></td><td></td><td></td><td class="num">${lit(T.litros)}</td><td class="num">${fmt$(T.vend)}</td><td class="num">${fmt$(T.costo)}</td><td class="num" style="color:${colorG(T.gan)}">${fmt$(T.gan)}</td><td class="num">${pct(T.gan, T.vend)}</td></tr></tfoot>
     </table></div>
     <p class="muted">Costo Bs ($) = costo de materia prima y envasado + el diferencial Bs/$ (${fmtN(C.ajuste)}%). Usa los costos que tenías cuando anotaste cada producto, así los meses pasados no cambian si suben las materias primas.</p>
     ${Object.keys(meses).length ? `<div class="card"><h2>Resumen por mes</h2><div class="xl"><table>
@@ -1126,11 +1131,11 @@ function pintarVentas() {
       <tbody>${Object.keys(meses).sort().reverse().map(k => { const m = meses[k]; return `<tr data-m="${k.slice(0, 7)}"><td style="text-transform:capitalize">${nomMes(k)}</td><td class="num">${lit(m.litros)}</td><td class="num">${fmt$(m.vend)}</td><td class="num">${fmt$(m.costo)}</td><td class="num" style="color:${colorG(m.gan)}"><b>${fmt$(m.gan)}</b></td><td class="num">${pct(m.gan, m.vend)}</td></tr>`; }).join('')}</tbody>
     </table></div></div>` : ''}`;
   $('#vpdf').onclick = () => {
-    const cab = [{ t: 'Producto' }, { t: 'Litros granel', n: 1 }, { t: 'Cajas x12', n: 1 }, { t: 'Litros total', n: 1 }, { t: 'Vendido Bs ($)', n: 1 }, { t: 'Costo Bs ($)', n: 1 }, { t: 'Ganancia ($)', n: 1 }, { t: 'Margen', n: 1 }];
+    const cab = [{ t: 'Producto' }, { t: 'Litros granel', n: 1 }, { t: 'Precio/L', n: 1 }, { t: 'Cajas x12', n: 1 }, { t: 'Precio caja', n: 1 }, { t: 'Litros total', n: 1 }, { t: 'Vendido Bs ($)', n: 1 }, { t: 'Costo Bs ($)', n: 1 }, { t: 'Ganancia ($)', n: 1 }, { t: 'Margen', n: 1 }];
     const usadas = filas.filter(f => f.c.litros || f.c.vend);
     let h = `<div class="rp-kpi"><div><small>Litros vendidos</small><b>${lit(T.litros)}</b></div><div><small>Vendido Bs ($)</small><b>${fmt$(T.vend)}</b></div><div><small>Costo Bs ($)</small><b>${fmt$(T.costo)}</b></div><div><small>Ganancia</small><b>${fmt$(T.gan)} · ${pct(T.gan, T.vend)}</b></div></div>`;
-    h += `<h2 style="text-transform:capitalize">${nomMes(mesDate)}</h2>` + rpTabla(cab, (usadas.length ? usadas : filas).map(({ p, c }) => [`<b>${esc(p.nombre)}</b>`, c.lg ? fmtN(c.lg) : '', c.cj ? fmtN(c.cj) : '', c.litros ? lit(c.litros) : '', c.vend ? fmt$(c.vend) : '', c.costo ? fmt$(c.costo) : '', c.vend || c.costo ? fmt$(c.gan) : '', c.vend ? pct(c.gan, c.vend) : '']),
-      ['<b>Total</b>', '', '', `<b>${lit(T.litros)}</b>`, `<b>${fmt$(T.vend)}</b>`, `<b>${fmt$(T.costo)}</b>`, `<b>${fmt$(T.gan)}</b>`, `<b>${pct(T.gan, T.vend)}</b>`]);
+    h += `<h2 style="text-transform:capitalize">${nomMes(mesDate)}</h2>` + rpTabla(cab, (usadas.length ? usadas : filas).map(({ p, c }) => [`<b>${esc(p.nombre)}</b>`, c.lg ? fmtN(c.lg) : '', c.lg && c.pl != null ? fmt$(c.pl, 3) : '', c.cj ? fmtN(c.cj) : '', c.cj && c.pc != null ? fmt$(c.pc) : '', c.litros ? lit(c.litros) : '', c.vend ? fmt$(c.vend) : '', c.costo ? fmt$(c.costo) : '', c.vend || c.costo ? fmt$(c.gan) : '', c.vend ? pct(c.gan, c.vend) : '']),
+      ['<b>Total</b>', '', '', '', '', `<b>${lit(T.litros)}</b>`, `<b>${fmt$(T.vend)}</b>`, `<b>${fmt$(T.costo)}</b>`, `<b>${fmt$(T.gan)}</b>`, `<b>${pct(T.gan, T.vend)}</b>`]);
     if (Object.keys(meses).length) h += `<h2>Resumen por mes</h2>` + rpTabla([{ t: 'Mes' }, { t: 'Litros', n: 1 }, { t: 'Vendido', n: 1 }, { t: 'Costo', n: 1 }, { t: 'Ganancia', n: 1 }, { t: 'Margen', n: 1 }],
       Object.keys(meses).sort().reverse().map(k2 => { const x = meses[k2]; return [`<span style="text-transform:capitalize">${nomMes(k2)}</span>`, lit(x.litros), fmt$(x.vend), fmt$(x.costo), fmt$(x.gan), pct(x.gan, x.vend)]; }));
     imprimirReporte('Ventas del mes', h);
@@ -1140,9 +1145,12 @@ function pintarVentas() {
   document.querySelectorAll('[data-vf]').forEach(i => i.onchange = () => {
     const n = num(i.value) ?? 0; if (n < 0) return toast('Valor inválido');
     const p = C.productos.find(x => x.id === +i.dataset.p), v = delMes(p.id);
-    const fila = { mes: mesDate, producto_id: p.id, litros_granel: v?.litros_granel || 0, cajas: v?.cajas || 0, vendido_usd: v?.vendido_usd || 0,
+    const c0 = calc(v, p);
+    const fila = { mes: mesDate, producto_id: p.id, litros_granel: v?.litros_granel || 0, cajas: v?.cajas || 0,
+      precio_litro: c0.pl, precio_caja: c0.pc,
       costo_litro: costoLitro(p), costo_envase: costoEnvase(), updated_at: new Date().toISOString() };
-    fila[i.dataset.vf] = n;
+    fila[i.dataset.vf] = (i.dataset.vf.startsWith('precio') && i.value.trim() === '') ? null : n;
+    fila.vendido_usd = Math.round((Number(fila.litros_granel) * (fila.precio_litro || 0) + Number(fila.cajas) * (fila.precio_caja || 0)) * 100) / 100;
     if (v) Object.assign(v, fila); else VS.push({ ...fila });
     const y = window.scrollY, sig = focoSig; pintarVentas(); window.scrollTo(0, y); reenfocar(sig ?? null);
     guardarFondo(sb.from('ec_ventas').upsert(fila, { onConflict: 'mes,producto_id' }), tabVentas);
