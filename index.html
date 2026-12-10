@@ -1089,53 +1089,69 @@ function pintarVentas() {
     const lg = Number(v?.litros_granel || 0), cj = Number(v?.cajas || 0);
     const pl = v?.precio_litro != null ? Number(v.precio_litro) : (p.precio_granel != null ? Number(p.precio_granel) : null);
     const pc = v?.precio_caja != null ? Number(v.precio_caja) : (p.precio_caja != null ? Number(p.precio_caja) : null);
-    const vend = (pl != null || pc != null) ? lg * (pl || 0) + cj * (pc || 0) : Number(v?.vendido_usd || 0);
-    const litros = lg + cj * 12, costo = (lg * cl + cj * 12 * (cl + ce)) * aj();
-    return { lg, cj, pl, pc, litros, vend, costo, gan: vend - costo, sinCosto: !cl && litros > 0, sinPrecio: litros > 0 && ((lg && pl == null) || (cj && pc == null)) };
+    const hayPrecio = pl != null || pc != null;
+    const vG = hayPrecio ? lg * (pl || 0) : (cj ? 0 : Number(v?.vendido_usd || 0));
+    const vC = hayPrecio ? cj * (pc || 0) : (cj && !lg ? Number(v?.vendido_usd || 0) : 0);
+    const cG = lg * cl * aj(), cC = cj * 12 * (cl + ce) * aj();
+    return { lg, cj, pl, pc, vG, vC, cG, cC, litros: lg + cj * 12, vend: vG + vC, costo: cG + cC, gan: vG + vC - cG - cC, sinCosto: !cl && (lg || cj) };
   };
   const filas = C.productos.filter(p => !esInterno(p)).map(p => ({ p, v: delMes(p.id), c: calc(delMes(p.id), p) }));
-  const T = filas.reduce((a, f) => ({ litros: a.litros + f.c.litros, vend: a.vend + f.c.vend, costo: a.costo + f.c.costo, gan: a.gan + f.c.gan }), { litros: 0, vend: 0, costo: 0, gan: 0 });
+  const sum = (f, k) => filas.reduce((a, x) => a + x.c[k], 0);
+  const T = { litros: sum(0, 'litros'), vend: sum(0, 'vend'), costo: sum(0, 'costo'), gan: sum(0, 'gan'), lg: sum(0, 'lg'), cj: sum(0, 'cj'), vG: sum(0, 'vG'), vC: sum(0, 'vC'), cG: sum(0, 'cG'), cC: sum(0, 'cC') };
   const pct = (g, v) => v ? (g / v * 100).toLocaleString('es-VE', { maximumFractionDigits: 1 }) + '%' : '—';
   const colorG = g => g < 0 ? 'var(--r)' : 'var(--g)';
-  // resumen por mes
   const meses = {};
   vs.forEach(v => { const p = C.productos.find(x => x.id === v.producto_id); if (!p) return; const c = calc(v, p); const m = meses[v.mes] = meses[v.mes] || { litros: 0, vend: 0, costo: 0, gan: 0 }; m.litros += c.litros; m.vend += c.vend; m.costo += c.costo; m.gan += c.gan; });
   const nomMes = d => new Date(d + 'T12:00:00').toLocaleDateString('es-VE', { month: 'long', year: 'numeric' });
   const lit = n => Number(n).toLocaleString('es-VE', { maximumFractionDigits: 1 }) + ' L';
+  const aviso = c => c.sinCosto ? '<br><small style="color:var(--a)">sin receta: costo 0</small>' : '';
+  const tablaG = `<div class="card"><h2 style="margin-bottom:2px">Granel · por litro</h2><p class="muted" style="margin:0 0 10px">Litros vendidos a granel y su precio por litro.</p><div class="xl"><table>
+      <thead><tr><th class="pcol">Producto</th><th class="num">Litros</th><th class="num">Precio / L Bs ($)</th><th class="num">Vendido Bs ($)</th><th class="num">Costo Bs ($)</th><th class="num">Ganancia $</th><th class="num">Margen</th></tr></thead>
+      <tbody>${filas.map(({ p, c }) => `<tr style="cursor:default"><td class="pcol"><b>${esc(p.nombre)}</b>${c.lg ? aviso(c) : ''}</td>
+        <td class="num"><input class="tin" data-vf="litros_granel" data-p="${p.id}" inputmode="decimal" value="${c.lg ? fmtN(c.lg) : ''}" placeholder="0"></td>
+        <td class="num"><input class="tin" data-vf="precio_litro" data-p="${p.id}" inputmode="decimal" value="${c.pl != null ? fmtN(c.pl) : ''}" placeholder="0,00" style="width:80px"></td>
+        <td class="num"><b>${c.vG ? fmt$(c.vG) : ''}</b>${c.lg && c.pl == null ? '<br><small style="color:var(--a)">falta precio</small>' : ''}</td>
+        <td class="num">${c.cG ? fmt$(c.cG) : ''}</td>
+        <td class="num"><b style="color:${colorG(c.vG - c.cG)}">${c.lg ? fmt$(c.vG - c.cG) : ''}</b></td>
+        <td class="num">${c.vG ? pct(c.vG - c.cG, c.vG) : ''}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td class="pcol">Total granel</td><td class="num">${lit(T.lg)}</td><td></td><td class="num">${fmt$(T.vG)}</td><td class="num">${fmt$(T.cG)}</td><td class="num" style="color:${colorG(T.vG - T.cG)}">${fmt$(T.vG - T.cG)}</td><td class="num">${pct(T.vG - T.cG, T.vG)}</td></tr></tfoot>
+    </table></div></div>`;
+  const tablaC = `<div class="card"><h2 style="margin-bottom:2px">Cajas x12</h2><p class="muted" style="margin:0 0 10px">Cajas vendidas y su precio por caja. El costo incluye envase, etiqueta, embalaje y pega.</p><div class="xl"><table>
+      <thead><tr><th class="pcol">Producto</th><th class="num">Cajas</th><th class="num">Precio caja Bs ($)</th><th class="num">Litros</th><th class="num">Vendido Bs ($)</th><th class="num">Costo Bs ($)</th><th class="num">Ganancia $</th><th class="num">Margen</th></tr></thead>
+      <tbody>${filas.map(({ p, c }) => `<tr style="cursor:default"><td class="pcol"><b>${esc(p.nombre)}</b>${c.cj ? aviso(c) : ''}</td>
+        <td class="num"><input class="tin" data-vf="cajas" data-p="${p.id}" inputmode="decimal" value="${c.cj ? fmtN(c.cj) : ''}" placeholder="0" style="width:70px"></td>
+        <td class="num"><input class="tin" data-vf="precio_caja" data-p="${p.id}" inputmode="decimal" value="${c.pc != null ? fmtN(c.pc) : ''}" placeholder="0,00" style="width:80px"></td>
+        <td class="num">${c.cj ? lit(c.cj * 12) : ''}</td>
+        <td class="num"><b>${c.vC ? fmt$(c.vC) : ''}</b>${c.cj && c.pc == null ? '<br><small style="color:var(--a)">falta precio</small>' : ''}</td>
+        <td class="num">${c.cC ? fmt$(c.cC) : ''}</td>
+        <td class="num"><b style="color:${colorG(c.vC - c.cC)}">${c.cj ? fmt$(c.vC - c.cC) : ''}</b></td>
+        <td class="num">${c.vC ? pct(c.vC - c.cC, c.vC) : ''}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td class="pcol">Total cajas</td><td class="num">${fmtN(T.cj)}</td><td></td><td class="num">${lit(T.cj * 12)}</td><td class="num">${fmt$(T.vC)}</td><td class="num">${fmt$(T.cC)}</td><td class="num" style="color:${colorG(T.vC - T.cC)}">${fmt$(T.vC - T.cC)}</td><td class="num">${pct(T.vC - T.cC, T.vC)}</td></tr></tfoot>
+    </table></div></div>`;
   $('#am').innerHTML = `
     <div class="card"><div class="grid2"><div><label style="margin-top:0">Mes</label><input type="month" id="vmes" value="${mesVentas}"></div>
       <div style="align-self:end;display:flex;gap:10px;align-items:center;justify-content:space-between"><span class="muted" style="font-size:13px">Anota litros y cajas. El precio sale de Costos y lo puedes cambiar aquí. Vendido, costo y ganancia salen solos.</span><button class="btn sec sm" id="vpdf" style="white-space:nowrap">⤓ Exportar PDF</button></div></div></div>
     <div class="kpis">
-      <div class="kpi"><small>Litros vendidos</small><b>${lit(T.litros)}</b></div>
+      <div class="kpi"><small>Litros vendidos</small><b>${lit(T.litros)}</b><small>${lit(T.lg)} granel · ${fmtN(T.cj)} cajas</small></div>
       <div class="kpi"><small>Vendido Bs ($)</small><b>${fmt$(T.vend)}</b></div>
       <div class="kpi"><small>Costo Bs ($)</small><b>${fmt$(T.costo)}</b></div>
       <div class="kpi" style="background:${T.gan < 0 ? 'var(--r2)' : 'var(--g2)'}"><small>Ganancia</small><b style="color:${colorG(T.gan)}">${fmt$(T.gan)}</b><small>${pct(T.gan, T.vend)}</small></div>
     </div>
-    <div class="xl"><table>
-      <thead><tr><th class="pcol">Producto</th><th class="num">Litros granel</th><th class="num">Precio / L Bs ($)</th><th class="num">Cajas x12</th><th class="num">Precio caja Bs ($)</th><th class="num">Litros total</th><th class="num">Vendido Bs ($)</th><th class="num">Costo Bs ($)</th><th class="num">Ganancia $</th><th class="num">Margen</th></tr></thead>
-      <tbody>${filas.map(({ p, c }) => `<tr style="cursor:default"><td class="pcol"><b>${esc(p.nombre)}</b>${c.sinCosto ? '<br><small style="color:var(--a)">sin receta: costo 0</small>' : ''}</td>
-        <td class="num"><input class="tin" data-vf="litros_granel" data-p="${p.id}" inputmode="decimal" value="${c.lg ? fmtN(c.lg) : ''}" placeholder="0"></td>
-        <td class="num"><input class="tin" data-vf="precio_litro" data-p="${p.id}" inputmode="decimal" value="${c.pl != null ? fmtN(c.pl) : ''}" placeholder="0,00" style="width:80px"></td>
-        <td class="num"><input class="tin" data-vf="cajas" data-p="${p.id}" inputmode="decimal" value="${c.cj ? fmtN(c.cj) : ''}" placeholder="0" style="width:70px"></td>
-        <td class="num"><input class="tin" data-vf="precio_caja" data-p="${p.id}" inputmode="decimal" value="${c.pc != null ? fmtN(c.pc) : ''}" placeholder="0,00" style="width:80px"></td>
-        <td class="num">${c.litros ? lit(c.litros) : ''}${c.cj ? `<br><small class="muted">${fmtN(c.cj)} caja${c.cj === 1 ? '' : 's'}</small>` : ''}</td>
-        <td class="num"><b>${c.vend ? fmt$(c.vend) : ''}</b>${c.sinPrecio ? '<br><small style="color:var(--a)">falta precio</small>' : ''}</td>
-        <td class="num">${c.costo ? fmt$(c.costo) : ''}</td>
-        <td class="num"><b style="color:${colorG(c.gan)}">${c.vend || c.costo ? fmt$(c.gan) : ''}</b></td>
-        <td class="num">${c.vend ? pct(c.gan, c.vend) : ''}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><td class="pcol">Total</td><td></td><td></td><td></td><td></td><td class="num">${lit(T.litros)}</td><td class="num">${fmt$(T.vend)}</td><td class="num">${fmt$(T.costo)}</td><td class="num" style="color:${colorG(T.gan)}">${fmt$(T.gan)}</td><td class="num">${pct(T.gan, T.vend)}</td></tr></tfoot>
-    </table></div>
-    <p class="muted">Costo Bs ($) = costo de materia prima y envasado + el diferencial Bs/$ (${fmtN(C.ajuste)}%). Usa los costos que tenías cuando anotaste cada producto, así los meses pasados no cambian si suben las materias primas.</p>
+    ${tablaG}${tablaC}
+    <p class="muted">Costo Bs ($) = costo de materia prima (y envasado en cajas) + el diferencial Bs/$ (${fmtN(C.ajuste)}%). Cada mes guarda sus costos y precios, así los meses pasados no cambian.</p>
     ${Object.keys(meses).length ? `<div class="card"><h2>Resumen por mes</h2><div class="xl"><table>
       <thead><tr><th>Mes</th><th class="num">Litros</th><th class="num">Vendido</th><th class="num">Costo</th><th class="num">Ganancia</th><th class="num">Margen</th></tr></thead>
       <tbody>${Object.keys(meses).sort().reverse().map(k => { const m = meses[k]; return `<tr data-m="${k.slice(0, 7)}"><td style="text-transform:capitalize">${nomMes(k)}</td><td class="num">${lit(m.litros)}</td><td class="num">${fmt$(m.vend)}</td><td class="num">${fmt$(m.costo)}</td><td class="num" style="color:${colorG(m.gan)}"><b>${fmt$(m.gan)}</b></td><td class="num">${pct(m.gan, m.vend)}</td></tr>`; }).join('')}</tbody>
     </table></div></div>` : ''}`;
   $('#vpdf').onclick = () => {
-    const cab = [{ t: 'Producto' }, { t: 'Litros granel', n: 1 }, { t: 'Precio/L', n: 1 }, { t: 'Cajas x12', n: 1 }, { t: 'Precio caja', n: 1 }, { t: 'Litros total', n: 1 }, { t: 'Vendido Bs ($)', n: 1 }, { t: 'Costo Bs ($)', n: 1 }, { t: 'Ganancia ($)', n: 1 }, { t: 'Margen', n: 1 }];
-    const usadas = filas.filter(f => f.c.litros || f.c.vend);
     let h = `<div class="rp-kpi"><div><small>Litros vendidos</small><b>${lit(T.litros)}</b></div><div><small>Vendido Bs ($)</small><b>${fmt$(T.vend)}</b></div><div><small>Costo Bs ($)</small><b>${fmt$(T.costo)}</b></div><div><small>Ganancia</small><b>${fmt$(T.gan)} · ${pct(T.gan, T.vend)}</b></div></div>`;
-    h += `<h2 style="text-transform:capitalize">${nomMes(mesDate)}</h2>` + rpTabla(cab, (usadas.length ? usadas : filas).map(({ p, c }) => [`<b>${esc(p.nombre)}</b>`, c.lg ? fmtN(c.lg) : '', c.lg && c.pl != null ? fmt$(c.pl, 3) : '', c.cj ? fmtN(c.cj) : '', c.cj && c.pc != null ? fmt$(c.pc) : '', c.litros ? lit(c.litros) : '', c.vend ? fmt$(c.vend) : '', c.costo ? fmt$(c.costo) : '', c.vend || c.costo ? fmt$(c.gan) : '', c.vend ? pct(c.gan, c.vend) : '']),
-      ['<b>Total</b>', '', '', '', '', `<b>${lit(T.litros)}</b>`, `<b>${fmt$(T.vend)}</b>`, `<b>${fmt$(T.costo)}</b>`, `<b>${fmt$(T.gan)}</b>`, `<b>${pct(T.gan, T.vend)}</b>`]);
+    const fG = filas.filter(f => f.c.lg), fC = filas.filter(f => f.c.cj);
+    h += `<h2 style="text-transform:capitalize">${nomMes(mesDate)} · Granel por litro</h2>` + (fG.length ? rpTabla([{ t: 'Producto' }, { t: 'Litros', n: 1 }, { t: 'Precio/L', n: 1 }, { t: 'Vendido Bs ($)', n: 1 }, { t: 'Costo Bs ($)', n: 1 }, { t: 'Ganancia ($)', n: 1 }, { t: 'Margen', n: 1 }],
+      fG.map(({ p, c }) => [`<b>${esc(p.nombre)}</b>`, fmtN(c.lg), c.pl != null ? fmt$(c.pl, 3) : '', fmt$(c.vG), fmt$(c.cG), fmt$(c.vG - c.cG), pct(c.vG - c.cG, c.vG)]),
+      ['<b>Total granel</b>', `<b>${lit(T.lg)}</b>`, '', `<b>${fmt$(T.vG)}</b>`, `<b>${fmt$(T.cG)}</b>`, `<b>${fmt$(T.vG - T.cG)}</b>`, `<b>${pct(T.vG - T.cG, T.vG)}</b>`]) : '<p class="rp-nota">Sin ventas a granel.</p>');
+    h += `<h2>Cajas x12</h2>` + (fC.length ? rpTabla([{ t: 'Producto' }, { t: 'Cajas', n: 1 }, { t: 'Precio caja', n: 1 }, { t: 'Litros', n: 1 }, { t: 'Vendido Bs ($)', n: 1 }, { t: 'Costo Bs ($)', n: 1 }, { t: 'Ganancia ($)', n: 1 }, { t: 'Margen', n: 1 }],
+      fC.map(({ p, c }) => [`<b>${esc(p.nombre)}</b>`, fmtN(c.cj), c.pc != null ? fmt$(c.pc) : '', lit(c.cj * 12), fmt$(c.vC), fmt$(c.cC), fmt$(c.vC - c.cC), pct(c.vC - c.cC, c.vC)]),
+      ['<b>Total cajas</b>', `<b>${fmtN(T.cj)}</b>`, '', `<b>${lit(T.cj * 12)}</b>`, `<b>${fmt$(T.vC)}</b>`, `<b>${fmt$(T.cC)}</b>`, `<b>${fmt$(T.vC - T.cC)}</b>`, `<b>${pct(T.vC - T.cC, T.vC)}</b>`]) : '<p class="rp-nota">Sin ventas por caja.</p>');
     if (Object.keys(meses).length) h += `<h2>Resumen por mes</h2>` + rpTabla([{ t: 'Mes' }, { t: 'Litros', n: 1 }, { t: 'Vendido', n: 1 }, { t: 'Costo', n: 1 }, { t: 'Ganancia', n: 1 }, { t: 'Margen', n: 1 }],
       Object.keys(meses).sort().reverse().map(k2 => { const x = meses[k2]; return [`<span style="text-transform:capitalize">${nomMes(k2)}</span>`, lit(x.litros), fmt$(x.vend), fmt$(x.costo), fmt$(x.gan), pct(x.gan, x.vend)]; }));
     imprimirReporte('Ventas del mes', h);
