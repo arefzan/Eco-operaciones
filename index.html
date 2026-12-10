@@ -1084,8 +1084,8 @@ function pintarVentas() {
   const mesDate = mesVentas + '-01';
   const delMes = pid => vs.find(v => v.mes === mesDate && v.producto_id === pid);
   const calc = (v, p) => {
-    const cl = v && v.costo_litro != null ? Number(v.costo_litro) : costoLitro(p);
-    const ce = v && v.costo_envase != null ? Number(v.costo_envase) : costoEnvase();
+    const cl = v && Number(v.costo_litro) > 0 ? Number(v.costo_litro) : costoLitro(p);
+    const ce = v && Number(v.costo_envase) > 0 ? Number(v.costo_envase) : costoEnvase();
     const lg = Number(v?.litros_granel || 0), cj = Number(v?.cajas || 0);
     const pl = v?.precio_litro != null ? Number(v.precio_litro) : (p.precio_granel != null ? Number(p.precio_granel) : null);
     const pc = v?.precio_caja != null ? Number(v.precio_caja) : (p.precio_caja != null ? Number(p.precio_caja) : null);
@@ -1118,7 +1118,7 @@ function pintarVentas() {
         <td class="num"><input class="tin" data-vf="precio_litro" data-p="${p.id}" inputmode="decimal" value="${c.pl != null ? fmtN(c.pl) : ''}" placeholder="0,00" style="width:80px"></td>
         <td class="num"><input class="tin" data-vf="cajas" data-p="${p.id}" inputmode="decimal" value="${c.cj ? fmtN(c.cj) : ''}" placeholder="0" style="width:70px"></td>
         <td class="num"><input class="tin" data-vf="precio_caja" data-p="${p.id}" inputmode="decimal" value="${c.pc != null ? fmtN(c.pc) : ''}" placeholder="0,00" style="width:80px"></td>
-        <td class="num">${c.litros ? lit(c.litros) : ''}</td>
+        <td class="num">${c.litros ? lit(c.litros) : ''}${c.cj ? `<br><small class="muted">${fmtN(c.cj)} caja${c.cj === 1 ? '' : 's'}</small>` : ''}</td>
         <td class="num"><b>${c.vend ? fmt$(c.vend) : ''}</b>${c.sinPrecio ? '<br><small style="color:var(--a)">falta precio</small>' : ''}</td>
         <td class="num">${c.costo ? fmt$(c.costo) : ''}</td>
         <td class="num"><b style="color:${colorG(c.gan)}">${c.vend || c.costo ? fmt$(c.gan) : ''}</b></td>
