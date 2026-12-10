@@ -562,7 +562,7 @@ const ICO = {
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICO[k]}</svg>`;
 const MENU = [
   { t: 'notas', txt: 'Notas', sub: 'Secuencia de notas y las que no han salido', grp: 'Despacho' },
-  { t: 'salidas', txt: 'Despachos', sub: 'Fotos de cada salida y conciliación', grp: 'Despacho' },
+  { t: 'salidas', txt: 'Despachos', sub: 'Todas las salidas con su foto', grp: 'Despacho' },
   { t: 'despachar', txt: 'Despachar', sub: 'Registrar una salida', grp: 'Despacho' },
   { t: 'costos', txt: 'Costos', sub: 'Recetas, materias primas y precios', grp: 'Finanzas', priv: true },
   { t: 'ventas', txt: 'Ventas del mes', sub: 'Litros vendidos, costo y ganancia', grp: 'Finanzas', priv: true },
@@ -678,8 +678,7 @@ async function verNotas() {
     const d = ds?.[ds.length - 1];
     rows += `<tr data-n="${n}" style="${sty}"><td class="num"><b>${n}</b></td><td><span class="pill ${cls}">${lbl}</span></td>
       <td>${esc(cli) || (est === 'anulada' ? esc(anul[n].motivo || '') : '')}</td><td class="num">${mto ? fmtMonto(mto) : ''}</td>
-      <td>${d ? `${fmtFecha(d.created_at)} · ${ENTREGA[d.entrega]} · ${esc(d.recibido_por)}${ds.length > 1 ? ` <b>(${ds.length} salidas)</b>` : ''}` : ''}</td>
-      <td>${d ? `<span class="pill p-${d.estado}">${ESTADO[d.estado]}</span>` : ''}</td></tr>`;
+      <td>${d ? `${fmtFecha(d.created_at)} · ${ENTREGA[d.entrega]} · ${esc(d.recibido_por)}${ds.length > 1 ? ` <b>(${ds.length} salidas)</b>` : ''}` : ''}</td></tr>`;
   }
   const c = (k, txt, color) => `<div class="card" style="margin:0;min-width:100px"><div class="muted">${txt}</div><b style="font-size:22px;color:${cuenta[k] ? color : 'inherit'}">${cuenta[k]}</b></div>`;
   el.className = '';
@@ -689,10 +688,10 @@ async function verNotas() {
       <div class="card" style="margin:0;min-width:120px"><div class="muted">Suma</div><b style="font-size:20px">${fmtMonto(sumaM)}</b></div>
     </div>
     ${rows ? `<div class="xl"><table>
-      <thead><tr><th class="num">Nota</th><th>Estado</th><th>Cliente</th><th class="num">Monto</th><th>Despacho</th><th>Revisión</th></tr></thead>
+      <thead><tr><th class="num">Nota</th><th>Estado</th><th>Cliente</th><th class="num">Monto</th><th>Despacho</th></tr></thead>
       <tbody>${rows}</tbody>
-      <tfoot><tr><td colspan="3">Suma: ${sumaN} notas</td><td class="num">${fmtMonto(sumaM)}</td><td colspan="2"></td></tr></tfoot>
-    </table></div><p class="muted">Toca una nota para ver la foto, conciliar, cargarla, corregirla o anularla.</p>` : '<div class="card muted">No hay notas con este filtro.</div>'}`;
+      <tfoot><tr><td colspan="3">Suma: ${sumaN} notas</td><td class="num">${fmtMonto(sumaM)}</td><td></td></tr></tfoot>
+    </table></div><p class="muted">Toca una nota para ver la foto o para anularla.</p>` : '<div class="card muted">No hay notas con este filtro.</div>'}`;
   el.querySelectorAll('tr[data-n]').forEach(tr => tr.onclick = () => abrirNota(+tr.dataset.n, notas[tr.dataset.n], desp[tr.dataset.n], anul[tr.dataset.n]));
 }
 
@@ -738,15 +737,14 @@ function filtrosHTML() {
     <div><label>Hasta</label><input type="date" id="fh" value="${filtros.hasta}"></div>
     </div>
     <div class="grid2">
-    <div><label>Revisión</label><select id="fe">
-      <option value="todos">Todos</option><option value="pendiente">Por revisar</option><option value="confirmado">Confirmados</option><option value="error">Con error</option><option value="manual">Solo manuales</option></select></div>
+
     <div><label>Buscar</label><input id="fq" placeholder="Nota o cliente" value="${esc(filtros.q)}"></div>
   </div></div>`;
 }
 async function tabSalidas() {
   $('#am').innerHTML = filtrosHTML() + `<div id="sres" class="muted">Cargando…</div>`;
-  $('#fe').value = filtros.estado;
-  ['fd', 'fh', 'fe'].forEach(id => $('#' + id).onchange = () => { filtros.desde = $('#fd').value || inicioMesISO(); filtros.hasta = $('#fh').value || hoyISO(); filtros.estado = $('#fe').value; pintarSalidas(); });
+  filtros.estado = 'todos';
+  ['fd', 'fh'].forEach(id => $('#' + id).onchange = () => { filtros.desde = $('#fd').value || inicioMesISO(); filtros.hasta = $('#fh').value || hoyISO(); pintarSalidas(); });
   let t; $('#fq').oninput = () => { clearTimeout(t); t = setTimeout(() => { filtros.q = $('#fq').value.trim(); pintarSalidas(); }, 300); };
   pintarSalidas();
 }
@@ -757,23 +755,20 @@ async function pintarSalidas() {
   filas = data;
   const q = filtros.q.toLowerCase();
   const vis = data.filter(d => (filtros.estado === 'todos' || (filtros.estado === 'manual' ? d.manual : d.estado === filtros.estado)) && (!q || String(d.nota).includes(q) || (d.cliente || '').toLowerCase().includes(q)));
-  const pend = data.filter(d => d.estado === 'pendiente').length;
   el.className = '';
   el.innerHTML = `
     <div class="row" style="margin-bottom:10px">
       <div class="card" style="margin:0"><div class="muted">Despachos</div><b style="font-size:22px">${vis.length}</b></div>
       <div class="card" style="margin:0"><div class="muted">Monto</div><b style="font-size:20px">${totalesTxt(vis)}</b></div>
-      <div class="card" style="margin:0"><div class="muted">Por revisar</div><b style="font-size:22px;color:${pend ? 'var(--a)' : 'var(--g)'}">${pend}</b></div>
     </div>
     ${vis.length ? `<div class="xl"><table>
-      <thead><tr><th>Fecha</th><th class="num">Nota</th><th>Cliente</th><th class="num">Monto</th><th>Entrega</th><th>Se la llevó</th><th>Revisión</th></tr></thead>
+      <thead><tr><th>Fecha</th><th class="num">Nota</th><th>Cliente</th><th class="num">Monto</th><th>Entrega</th><th>Se la llevó</th></tr></thead>
       <tbody>${vis.map(d => `<tr data-id="${d.id}" style="${d.manual && !d.cliente ? 'background:#f4f0ff' : ''}">
         <td>${fmtFecha(d.created_at)}</td><td class="num"><b>${d.nota}</b></td>
         <td>${d.cliente ? esc(d.cliente) : '<span class="pill p-manual">Manual · falta cargar</span>'}${d.manual && d.cliente ? ' <span class="muted">(manual)</span>' : ''}</td>
-        <td class="num">${fmtMonto(d.monto)}</td><td>${ENTREGA[d.entrega]}</td><td>${esc(d.recibido_por)}</td>
-        <td><span class="pill p-${d.estado}">${ESTADO[d.estado]}</span></td></tr>`).join('')}</tbody>
-      <tfoot><tr><td colspan="3">Total (${vis.length})</td><td class="num">${totalesTxt(vis)}</td><td colspan="3"></td></tr></tfoot>
-    </table></div><p class="muted">Toca una fila para ver la foto y conciliar.</p>` : '<div class="card muted">No hay despachos con estos filtros.</div>'}`;
+        <td class="num">${fmtMonto(d.monto)}</td><td>${ENTREGA[d.entrega]}</td><td>${esc(d.recibido_por)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td colspan="3">Total (${vis.length})</td><td class="num">${totalesTxt(vis)}</td><td colspan="2"></td></tr></tfoot>
+    </table></div><p class="muted">Toca una fila para ver la foto.</p>` : '<div class="card muted">No hay despachos con estos filtros.</div>'}`;
   el.querySelectorAll('tbody tr[data-id]').forEach(tr => tr.onclick = () => verSalida(filas.find(d => d.id === tr.dataset.id)));
 }
 
@@ -781,7 +776,7 @@ async function verSalida(d) {
   const sinNota = !d.cliente;
   const m = modal(`
     <div class="row" style="align-items:flex-start"><h2 style="flex:3">Nota ${d.nota}</h2><button class="btn sec sm" style="flex:0" id="mx">Cerrar</button></div>
-    <span class="pill p-${d.estado}">${ESTADO[d.estado]}</span> ${d.manual ? '<span class="pill p-manual">Despacho manual</span>' : ''}
+    <span class="pill p-confirmado">Despachada</span> ${d.manual ? '<span class="pill p-manual">Despacho manual</span>' : ''}
     ${sinNota ? `<div class="warn">Esta nota salió sin estar cargada. Cárgala para completar cliente y monto:
       <input id="mcli" placeholder="Cliente" style="margin-top:8px"><input id="mmon" inputmode="decimal" placeholder="Monto $" style="margin-top:8px">
       <p style="margin-bottom:0"><button class="btn" id="mcargar">Cargar nota</button></p></div>` : ''}
@@ -794,15 +789,8 @@ async function verSalida(d) {
       ${d.observacion ? `<dt>Obs.</dt><dd>${esc(d.observacion)}</dd>` : ''}
     </dl>
     <h3>Foto de la nota</h3><div id="mfoto" class="muted">${d.foto ? 'Cargando foto…' : 'Sin foto'}</div>
-    <h3>Conciliación</h3>
-    <textarea id="mnota" placeholder="Comentario (ej: el monto no coincide con la factura)">${esc(d.revision_nota || '')}</textarea>
-    <div class="row" style="margin-top:10px">
-      <button class="btn" id="mok" style="background:var(--g)">✔ Está correcto</button>
-      <button class="btn red" id="merr">✖ Tiene error</button>
-    </div>
-    <div class="row" style="margin-top:8px">
-      ${d.estado !== 'pendiente' ? '<button class="btn sec sm" id="mpen">Volver a “por revisar”</button>' : ''}
-      <button class="btn sec sm" id="mdel" style="color:var(--r)">Borrar despacho</button>
+    <div class="row" style="margin-top:16px">
+      <button class="btn sec sm" id="mdel" style="color:var(--r);flex:0">Borrar despacho</button>
     </div>`);
   const cerrar = () => m.remove();
   m.querySelector('#mx').onclick = cerrar;
@@ -814,14 +802,6 @@ async function verSalida(d) {
     if (error) return toast(errMsg(error));
     cerrar(); toast(`Nota ${d.nota} cargada`); refrescar();
   };
-  const revisar = async est => {
-    const { error } = await sb.rpc('ed_revisar', { p_id: d.id, p_estado: est, p_nota: m.querySelector('#mnota').value });
-    if (error) return toast(errMsg(error));
-    cerrar(); toast(est === 'confirmado' ? 'Confirmada ✔' : est === 'error' ? 'Marcada con error' : 'Vuelve a por revisar'); refrescar();
-  };
-  m.querySelector('#mok').onclick = () => revisar('confirmado');
-  m.querySelector('#merr').onclick = () => { if (!m.querySelector('#mnota').value.trim()) { m.querySelector('#mnota').focus(); return toast('Escribe qué estuvo mal'); } revisar('error'); };
-  const mp = m.querySelector('#mpen'); if (mp) mp.onclick = () => revisar('pendiente');
   m.querySelector('#mdel').onclick = async () => {
     if (!(await confirmar(`¿Borrar este despacho de la nota ${d.nota}? No se puede deshacer.`, 'Borrar', true))) return;
     const { error } = await sb.rpc('ed_borrar', { p_id: d.id });
