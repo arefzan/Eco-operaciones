@@ -55,6 +55,7 @@ textarea{min-height:60px;resize:vertical}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .grid2>*{min-width:0}
 .tin{width:96px;padding:6px 8px;font-size:15px;text-align:right}
+.tin-ed{border-color:var(--a);background:var(--a2)}
 .pcol{position:sticky;left:0;background:#fff;z-index:1}
 th.pcol{background:#f2f4f7;z-index:2}
 .tabs button{font-size:12px}
@@ -1090,10 +1091,12 @@ function pintarVentas() {
     const pl = v?.precio_litro != null ? Number(v.precio_litro) : (p.precio_granel != null ? Number(p.precio_granel) : null);
     const pc = v?.precio_caja != null ? Number(v.precio_caja) : (p.precio_caja != null ? Number(p.precio_caja) : null);
     const hayPrecio = pl != null || pc != null;
-    const vG = hayPrecio ? lg * (pl || 0) : (cj ? 0 : Number(v?.vendido_usd || 0));
-    const vC = hayPrecio ? cj * (pc || 0) : (cj && !lg ? Number(v?.vendido_usd || 0) : 0);
+    const autoG = hayPrecio ? lg * (pl || 0) : (cj ? 0 : Number(v?.vendido_usd || 0));
+    const autoC = hayPrecio ? cj * (pc || 0) : (cj && !lg ? Number(v?.vendido_usd || 0) : 0);
+    const edG = v?.vendido_granel != null, edC = v?.vendido_cajas != null;
+    const vG = edG ? Number(v.vendido_granel) : autoG, vC = edC ? Number(v.vendido_cajas) : autoC;
     const cG = lg * cl * aj(), cC = cj * 12 * (cl + ce) * aj();
-    return { lg, cj, pl, pc, vG, vC, cG, cC, litros: lg + cj * 12, vend: vG + vC, costo: cG + cC, gan: vG + vC - cG - cC, sinCosto: !cl && (lg || cj) };
+    return { lg, cj, pl, pc, vG, vC, autoG, autoC, edG, edC, cG, cC, litros: lg + cj * 12, vend: vG + vC, costo: cG + cC, gan: vG + vC - cG - cC, sinCosto: !cl && (lg || cj) };
   };
   const filas = C.productos.filter(p => !esInterno(p)).map(p => ({ p, v: delMes(p.id), c: calc(delMes(p.id), p) }));
   const sum = (f, k) => filas.reduce((a, x) => a + x.c[k], 0);
@@ -1110,7 +1113,7 @@ function pintarVentas() {
       <tbody>${filas.map(({ p, c }) => `<tr style="cursor:default"><td class="pcol"><b>${esc(p.nombre)}</b>${c.lg ? aviso(c) : ''}</td>
         <td class="num"><input class="tin" data-vf="litros_granel" data-p="${p.id}" inputmode="decimal" value="${c.lg ? fmtN(c.lg) : ''}" placeholder="0"></td>
         <td class="num"><input class="tin" data-vf="precio_litro" data-p="${p.id}" inputmode="decimal" value="${c.pl != null ? fmtN(c.pl) : ''}" placeholder="0,00" style="width:80px"></td>
-        <td class="num"><b>${c.vG ? fmt$(c.vG) : ''}</b>${c.lg && c.pl == null ? '<br><small style="color:var(--a)">falta precio</small>' : ''}</td>
+        <td class="num"><input class="tin${c.edG ? ' tin-ed' : ''}" data-vf="vendido_granel" data-p="${p.id}" inputmode="decimal" value="${c.vG || c.edG ? fmtN(Math.round(c.vG * 100) / 100) : ''}" placeholder="0,00">${c.edG ? `<br><small style="color:var(--a)">editado · auto ${fmt$(c.autoG)}</small>` : (c.lg && c.pl == null ? '<br><small style="color:var(--a)">falta precio</small>' : '')}</td>
         <td class="num">${c.cG ? fmt$(c.cG) : ''}</td>
         <td class="num"><b style="color:${colorG(c.vG - c.cG)}">${c.lg ? fmt$(c.vG - c.cG) : ''}</b></td>
         <td class="num">${c.vG ? pct(c.vG - c.cG, c.vG) : ''}</td></tr>`).join('')}</tbody>
@@ -1122,7 +1125,7 @@ function pintarVentas() {
         <td class="num"><input class="tin" data-vf="cajas" data-p="${p.id}" inputmode="decimal" value="${c.cj ? fmtN(c.cj) : ''}" placeholder="0" style="width:70px"></td>
         <td class="num"><input class="tin" data-vf="precio_caja" data-p="${p.id}" inputmode="decimal" value="${c.pc != null ? fmtN(c.pc) : ''}" placeholder="0,00" style="width:80px"></td>
         <td class="num">${c.cj ? lit(c.cj * 12) : ''}</td>
-        <td class="num"><b>${c.vC ? fmt$(c.vC) : ''}</b>${c.cj && c.pc == null ? '<br><small style="color:var(--a)">falta precio</small>' : ''}</td>
+        <td class="num"><input class="tin${c.edC ? ' tin-ed' : ''}" data-vf="vendido_cajas" data-p="${p.id}" inputmode="decimal" value="${c.vC || c.edC ? fmtN(Math.round(c.vC * 100) / 100) : ''}" placeholder="0,00">${c.edC ? `<br><small style="color:var(--a)">editado · auto ${fmt$(c.autoC)}</small>` : (c.cj && c.pc == null ? '<br><small style="color:var(--a)">falta precio</small>' : '')}</td>
         <td class="num">${c.cC ? fmt$(c.cC) : ''}</td>
         <td class="num"><b style="color:${colorG(c.vC - c.cC)}">${c.cj ? fmt$(c.vC - c.cC) : ''}</b></td>
         <td class="num">${c.vC ? pct(c.vC - c.cC, c.vC) : ''}</td></tr>`).join('')}</tbody>
@@ -1130,7 +1133,7 @@ function pintarVentas() {
     </table></div></div>`;
   $('#am').innerHTML = `
     <div class="card"><div class="grid2"><div><label style="margin-top:0">Mes</label><input type="month" id="vmes" value="${mesVentas}"></div>
-      <div style="align-self:end;display:flex;gap:10px;align-items:center;justify-content:space-between"><span class="muted" style="font-size:13px">Anota litros y cajas. El precio sale de Costos y lo puedes cambiar aquí. Vendido, costo y ganancia salen solos.</span><button class="btn sec sm" id="vpdf" style="white-space:nowrap">⤓ Exportar PDF</button></div></div></div>
+      <div style="align-self:end;display:flex;gap:10px;align-items:center;justify-content:space-between"><span class="muted" style="font-size:13px">Anota litros y cajas. Vendido se calcula solo (cantidad × precio); si diste descuento, escribe el total real. Bórralo para volver al cálculo.</span><button class="btn sec sm" id="vpdf" style="white-space:nowrap">⤓ Exportar PDF</button></div></div></div>
     <div class="kpis">
       <div class="kpi"><small>Litros vendidos</small><b>${lit(T.litros)}</b><small>${lit(T.lg)} granel · ${fmtN(T.cj)} cajas</small></div>
       <div class="kpi"><small>Vendido Bs ($)</small><b>${fmt$(T.vend)}</b></div>
@@ -1164,9 +1167,17 @@ function pintarVentas() {
     const c0 = calc(v, p);
     const fila = { mes: mesDate, producto_id: p.id, litros_granel: v?.litros_granel || 0, cajas: v?.cajas || 0,
       precio_litro: c0.pl, precio_caja: c0.pc,
+      vendido_granel: v?.vendido_granel ?? null, vendido_cajas: v?.vendido_cajas ?? null,
       costo_litro: costoLitro(p), costo_envase: costoEnvase(), updated_at: new Date().toISOString() };
-    fila[i.dataset.vf] = (i.dataset.vf.startsWith('precio') && i.value.trim() === '') ? null : n;
-    fila.vendido_usd = Math.round((Number(fila.litros_granel) * (fila.precio_litro || 0) + Number(fila.cajas) * (fila.precio_caja || 0)) * 100) / 100;
+    const f = i.dataset.vf, vacio = i.value.trim() === '';
+    if (f === 'vendido_granel' || f === 'vendido_cajas') {
+      const auto = f === 'vendido_granel' ? c0.autoG : c0.autoC;
+      // vacío o igual al cálculo = vuelve a automático
+      fila[f] = vacio || Math.abs(n - Math.round(auto * 100) / 100) < 0.005 ? null : n;
+    } else fila[f] = (f.startsWith('precio') && vacio) ? null : n;
+    const g = fila.vendido_granel != null ? Number(fila.vendido_granel) : Number(fila.litros_granel) * (fila.precio_litro || 0);
+    const k = fila.vendido_cajas != null ? Number(fila.vendido_cajas) : Number(fila.cajas) * (fila.precio_caja || 0);
+    fila.vendido_usd = Math.round((g + k) * 100) / 100;
     if (v) Object.assign(v, fila); else VS.push({ ...fila });
     const y = window.scrollY, sig = focoSig; pintarVentas(); window.scrollTo(0, y); reenfocar(sig ?? null);
     guardarFondo(sb.from('ec_ventas').upsert(fila, { onConflict: 'mes,producto_id' }), tabVentas);
