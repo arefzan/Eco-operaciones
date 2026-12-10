@@ -448,7 +448,7 @@ function renderVigilante() {
     if (!n) return;
     tNota = setTimeout(async () => {
       const { data } = await sb.rpc('ed_buscar_nota', { p_nota: n });
-      if (parseInt($('#vnota').value, 10) !== n || !data) return;
+      if (!$('#vnota') || parseInt($('#vnota').value, 10) !== n || !data) return;
       let h = '';
       if (data.cargada) {
         if (!$('#vcli').value) $('#vcli').value = data.cliente || '';
@@ -521,7 +521,7 @@ async function guardarSalida(e) {
     const listo = `<div class="card center" style="padding:30px 16px">
       <div style="font-size:72px;line-height:1">✅</div>
       <h2 style="font-size:24px;margin:12px 0 4px">Nota ${nota} despachada</h2>
-      <p class="muted" style="font-size:16px;margin:0 0 20px">${esc(cliente)} · ${fmtMonto(monto)}<br>${ENTREGA[form.entrega]} · ${esc(rec)}</p>
+      <p class="muted" style="font-size:16px;margin:0 0 20px">${esc(cliente)}${me.rol === 'admin' ? ' · ' + fmtMonto(monto) : ''}<br>${ENTREGA[form.entrega]} · ${esc(rec)}</p>
       <button class="btn big" id="votra" style="padding:20px;font-size:20px">+ Despachar otra nota</button></div>`;
     if (enPanel()) $('#am').innerHTML = listo; else $('main').innerHTML = listo + pieSalir();
     window.scrollTo(0, 0);
@@ -533,15 +533,17 @@ async function guardarSalida(e) {
 }
 
 async function cargarHoy() {
-  let q = sb.from('ed_despachos').select('nota,cliente,monto,entrega,recibido_por,created_at').gte('created_at', desdeTS(hoyISO())).order('created_at', { ascending: false });
-  if (me.rol !== 'admin') q = q.eq('registrado_por', me.user_id);
-  const { data, error } = await q;
+  const admin = me.rol === 'admin';
+  // El vigilante nunca recibe montos: su lista viene de una función que no los trae
+  const { data, error } = admin
+    ? await sb.from('ed_despachos').select('nota,cliente,monto,entrega,recibido_por,created_at').gte('created_at', desdeTS(hoyISO())).order('created_at', { ascending: false })
+    : await sb.rpc('ed_mis_despachos');
   const el = $('#vhoy'); if (!el) return;
   if (error) { el.textContent = errMsg(error); return; }
   if (!data.length) { el.textContent = 'Todavía no hay despachos hoy.'; return; }
   el.className = '';
-  el.innerHTML = data.map(d => `<div class="mini"><div><b>Nota ${d.nota}</b> · ${esc(d.cliente || '')}<br><span class="muted">${ENTREGA[d.entrega]} · ${esc(d.recibido_por)}</span></div><div style="text-align:right;white-space:nowrap"><b>${fmtMonto(d.monto)}</b><br><span class="muted">${fmtFecha(d.created_at).split(',').pop()}</span></div></div>`).join('') +
-    `<div class="tot"><span>${data.length} despacho(s)</span><span>${totalesTxt(data)}</span></div>`;
+  el.innerHTML = data.map(d => `<div class="mini"><div><b>Nota ${d.nota}</b> · ${esc(d.cliente || '')}<br><span class="muted">${ENTREGA[d.entrega]} · ${esc(d.recibido_por)}</span></div><div style="text-align:right;white-space:nowrap">${admin ? `<b>${fmtMonto(d.monto)}</b><br>` : ''}<span class="muted">${fmtFecha(d.created_at).split(',').pop()}</span></div></div>`).join('') +
+    `<div class="tot"><span>${data.length} despacho(s)</span>${admin ? `<span>${totalesTxt(data)}</span>` : ''}</div>`;
 }
 
 // ---------- ADMIN ----------
