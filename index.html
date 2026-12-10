@@ -118,6 +118,8 @@ th{background:#f8f9fb;color:#475467;font-weight:600;font-size:13px}
 .nav.on::before{content:"";position:absolute;left:-14px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:#66ae3c}
 .nav.on svg{stroke:#7cc451}
 .nav-lock{margin-left:auto;opacity:.45}
+.nav-salir{margin-top:6px;color:#f4a3a3}
+.nav-salir:hover{background:rgba(244,63,63,.12);color:#ffc9c9}
 .nav-lock svg{width:13px;height:13px}
 .side-foot{display:flex;align-items:center;gap:10px;border-top:1px solid rgba(255,255,255,.07);padding-top:14px;margin-top:10px}
 .avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#66ae3c,#3f8a1f);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0}
@@ -146,7 +148,7 @@ th{background:#f8f9fb;color:#475467;font-weight:600;font-size:13px}
 .segs button{border:0;background:none;padding:8px 14px;border-radius:7px;font-family:inherit;font-size:14px;font-weight:500;color:#475467;cursor:pointer}
 .segs button.on{background:#fff;color:#101828;box-shadow:0 1px 2px rgba(16,24,40,.08)}
 @media(max-width:899px){
-  .side{position:fixed;left:0;top:0;bottom:0;transform:translateX(-105%);transition:transform .25s ease;box-shadow:8px 0 30px rgba(0,0,0,.3)}
+  .side{height:100dvh;padding-bottom:calc(24px + env(safe-area-inset-bottom));position:fixed;left:0;top:0;bottom:0;transform:translateX(-105%);transition:transform .25s ease;box-shadow:8px 0 30px rgba(0,0,0,.3)}
   body.menu-abierto .side{transform:none}
   body.menu-abierto .velo{display:block;position:fixed;inset:0;background:rgba(11,20,51,.45);z-index:30}
   .hamb{display:inline-flex;align-items:center;justify-content:center}
@@ -579,7 +581,7 @@ async function showAdmin() {
     <div class="velo" id="velo"></div>
     <aside class="side" id="side">
       <div class="brand"><img src="icon.png" alt=""><div><b>Eco House</b><small>Operaciones</small></div></div>
-      <nav>${navHtml}</nav>
+      <nav>${navHtml}<button class="nav nav-salir" onclick="salir()">${svg('salir')}<span>Cerrar sesión</span></button></nav>
       <div class="side-foot"><div class="avatar">${esc((me.nombre || '?')[0].toUpperCase())}</div><div><b>${esc(me.nombre)}</b><small>Administrador</small></div><button onclick="salir()" title="Cerrar sesión">${svg('salir')}</button></div>
     </aside>
     <div class="content">
