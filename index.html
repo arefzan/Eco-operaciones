@@ -248,7 +248,23 @@ function showLogin(msg) {
     start();
   };
 }
-async function salir() { if (!confirm('¿Cerrar sesión?')) return; await sb.auth.signOut(); me = null; showLogin(); }
+// Confirmación dentro de la página (el confirm() del navegador no aparece en el iPhone cuando se usa como app)
+function confirmar(msg, okTxt = 'Sí', peligro = false) {
+  return new Promise(res => {
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = `<div class="box" style="max-width:420px"><p style="font-size:17px;font-weight:600;margin:4px 0 18px">${esc(msg)}</p>
+      <div class="row"><button class="btn sec" data-r="0">Cancelar</button><button class="btn${peligro ? ' red' : ''}" data-r="1">${esc(okTxt)}</button></div></div>`;
+    document.body.appendChild(m);
+    const fin = v => { m.remove(); res(v); };
+    m.onclick = e => { if (e.target === m) fin(false); const b = e.target.closest('[data-r]'); if (b) fin(b.dataset.r === '1'); };
+  });
+}
+async function salir() {
+  if (!(await confirmar('¿Cerrar sesión?', 'Cerrar sesión'))) return;
+  try { await Promise.race([sb.auth.signOut({ scope: 'local' }), new Promise(r => setTimeout(r, 3000))]); } catch {}
+  try { Object.keys(localStorage).filter(k => k.startsWith('sb-')).forEach(k => localStorage.removeItem(k)); } catch {}
+  me = null; document.body.classList.remove('menu-abierto'); showLogin();
+}
 
 function header(sub) {
   const boton = me && me.rol === 'vigilante' ? '' : '<button onclick="salir()">Salir</button>';
@@ -374,7 +390,7 @@ function editarNota(n, despues) {
     m.remove(); toast('Nota corregida ✔'); despues && despues();
   };
   m.querySelector('#en_del').onclick = async () => {
-    if (!confirm(`¿Borrar la nota ${n.nota}?`)) return;
+    if (!(await confirmar(`¿Borrar la nota ${n.nota}?`, 'Borrar', true))) return;
     const { error } = await sb.rpc('ed_borrar_nota', { p_nota: n.nota });
     if (error) { m.querySelector('#en_err').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
     m.remove(); toast('Nota borrada'); despues && despues();
@@ -805,7 +821,7 @@ async function verSalida(d) {
   m.querySelector('#merr').onclick = () => { if (!m.querySelector('#mnota').value.trim()) { m.querySelector('#mnota').focus(); return toast('Escribe qué estuvo mal'); } revisar('error'); };
   const mp = m.querySelector('#mpen'); if (mp) mp.onclick = () => revisar('pendiente');
   m.querySelector('#mdel').onclick = async () => {
-    if (!confirm(`¿Borrar este despacho de la nota ${d.nota}? No se puede deshacer.`)) return;
+    if (!(await confirmar(`¿Borrar este despacho de la nota ${d.nota}? No se puede deshacer.`, 'Borrar', true))) return;
     const { error } = await sb.rpc('ed_borrar', { p_id: d.id });
     if (error) return toast(errMsg(error));
     if (d.foto) sb.storage.from(BUCKET).remove([d.foto]);
@@ -1024,7 +1040,7 @@ function vMaterias() {
   document.querySelectorAll('[data-mdel]').forEach(b => b.onclick = async () => {
     const m = matPorId(+b.dataset.mdel);
     if (C.receta.some(r => r.materia_id === m.id)) return toast(`${m.nombre} se usa en una receta; quítala de la receta primero`);
-    if (!confirm(`¿Borrar ${m.nombre}?`)) return;
+    if (!(await confirmar(`¿Borrar ${m.nombre}?`, 'Borrar', true))) return;
     const { error } = await sb.from('ec_materias').delete().eq('id', m.id);
     if (error) return toast(errMsg(error)); C.materias = C.materias.filter(x => x.id !== m.id); vMaterias();
   });
@@ -1264,7 +1280,7 @@ async function cargarUsuarios() {
     `</tbody></table></div>`;
   el.querySelectorAll('[data-us]').forEach(b => b.onclick = async () => {
     const quitar = b.dataset.a === 'true';
-    if (quitar && !confirm('¿Quitarle el acceso a este usuario? Ya no podrá entrar.')) return;
+    if (quitar && !(await confirmar('¿Quitarle el acceso a este usuario? Ya no podrá entrar.', 'Quitar acceso', true))) return;
     const { error } = await sb.from('ed_usuarios').update({ activo: !quitar }).eq('user_id', b.dataset.us);
     if (error) return toast(errMsg(error)); cargarUsuarios();
   });
