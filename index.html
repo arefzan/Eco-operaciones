@@ -928,7 +928,7 @@ function vPrecios() {
   const tabla = (titulo, nota, campo, costoDe, d) => `
     <div class="card"><h2 style="margin-bottom:2px">${titulo}</h2><p class="muted" style="margin:0 0 10px">${nota}</p>
     <div class="xl"><table>
-      <thead><tr><th class="pcol">Producto</th><th class="num">Costo ($)</th><th class="num">Costo Bs ($)</th><th class="num">Precio de venta ($)</th><th class="num">Ganancia ($)</th><th class="num">Margen</th></tr></thead>
+      <thead><tr><th class="pcol">Producto</th><th class="num">Costo ($)</th><th class="num">Costo Bs ($)</th><th class="num">Precio venta Bs ($)</th><th class="num">Ganancia ($)</th><th class="num">Margen</th></tr></thead>
       <tbody>${prods.map(p => { const c = costoDe(p), cb = c * k, v = p[campo] != null ? Number(p[campo]) : null, g = v != null && c ? v - cb : null;
         return `<tr style="cursor:default"><td class="pcol"><b>${esc(p.nombre)}</b>${!costoLitro(p) ? `<br><small style="color:var(--a)">${C.receta.some(r => r.producto_id === p.id) ? 'falta: litros que salen' : 'falta la receta'}</small>` : ''}</td>
           <td class="num muted">${costoLitro(p) ? fmt$(c, d) : '—'}</td>
@@ -937,9 +937,9 @@ function vPrecios() {
           <td class="num"><b style="color:${col(g)}">${g != null ? fmt$(g, d) : ''}</b></td>
           <td class="num">${g != null ? pct(g, v) : ''}</td></tr>`; }).join('')}</tbody></table></div></div>`;
   $('#cbody').innerHTML = `
-    ${tabla('Recarga · por litro', 'Escribe tu precio final de venta por litro (se cobra en Bs, se anota en $).', 'precio_granel', p => costoLitro(p), 3)}
+    ${tabla('Recarga · por litro', 'Escribe tu precio de venta en Bs, expresado en dólares.', 'precio_granel', p => costoLitro(p), 3)}
     ${tabla('Envasado · caja x12', `Costo = 12 litros + envase y etiqueta por unidad + embalaje y pega por caja (${fmt$(12 * costoEnvase(), 3)} por caja).`, 'precio_caja', p => costoCaja(p), 2)}
-    <p class="muted">La materia prima se paga en $ y se vende en Bs, por eso la ganancia se mide contra el Costo Bs ($): costo + ${fmtN(C.ajuste)}% de diferencial.</p>`;
+    <p class="muted">El precio de venta y el Costo Bs están en bolívares expresados en dólares: la ganancia es Precio venta Bs ($) − Costo Bs ($). Costo Bs = costo + ${fmtN(C.ajuste)}% de diferencial.</p>`;
   document.querySelectorAll('[data-pv]').forEach(i => i.onchange = () => {
     const n = i.value.trim() === '' ? null : num(i.value);
     if (n !== null && n < 0) return toast('Precio inválido');
@@ -1124,12 +1124,12 @@ function pintarVentas() {
       <div style="align-self:end;display:flex;gap:10px;align-items:center;justify-content:space-between"><span class="muted" style="font-size:13px">Anota lo vendido de cada producto. Costo y ganancia salen solos.</span><button class="btn sec sm" id="vpdf" style="white-space:nowrap">⤓ Exportar PDF</button></div></div></div>
     <div class="kpis">
       <div class="kpi"><small>Litros vendidos</small><b>${lit(T.litros)}</b></div>
-      <div class="kpi"><small>Vendido</small><b>${fmt$(T.vend)}</b></div>
+      <div class="kpi"><small>Vendido Bs ($)</small><b>${fmt$(T.vend)}</b></div>
       <div class="kpi"><small>Costo Bs ($)</small><b>${fmt$(T.costo)}</b></div>
       <div class="kpi" style="background:${T.gan < 0 ? 'var(--r2)' : 'var(--g2)'}"><small>Ganancia</small><b style="color:${colorG(T.gan)}">${fmt$(T.gan)}</b><small>${pct(T.gan, T.vend)}</small></div>
     </div>
     <div class="xl"><table>
-      <thead><tr><th class="pcol">Producto</th><th class="num">Litros granel</th><th class="num">Cajas x12</th><th class="num">Litros total</th><th class="num">Vendido ($)</th><th class="num">Costo Bs ($)</th><th class="num">Ganancia $</th><th class="num">Margen</th></tr></thead>
+      <thead><tr><th class="pcol">Producto</th><th class="num">Litros granel</th><th class="num">Cajas x12</th><th class="num">Litros total</th><th class="num">Vendido Bs ($)</th><th class="num">Costo Bs ($)</th><th class="num">Ganancia $</th><th class="num">Margen</th></tr></thead>
       <tbody>${filas.map(({ p, c }) => `<tr style="cursor:default"><td class="pcol"><b>${esc(p.nombre)}</b>${c.sinCosto ? '<br><small style="color:var(--a)">sin receta: costo 0</small>' : ''}</td>
         <td class="num"><input class="tin" data-vf="litros_granel" data-p="${p.id}" inputmode="decimal" value="${c.lg ? fmtN(c.lg) : ''}" placeholder="0"></td>
         <td class="num"><input class="tin" data-vf="cajas" data-p="${p.id}" inputmode="decimal" value="${c.cj ? fmtN(c.cj) : ''}" placeholder="0" style="width:70px"></td>
@@ -1146,9 +1146,9 @@ function pintarVentas() {
       <tbody>${Object.keys(meses).sort().reverse().map(k => { const m = meses[k]; return `<tr data-m="${k.slice(0, 7)}"><td style="text-transform:capitalize">${nomMes(k)}</td><td class="num">${lit(m.litros)}</td><td class="num">${fmt$(m.vend)}</td><td class="num">${fmt$(m.costo)}</td><td class="num" style="color:${colorG(m.gan)}"><b>${fmt$(m.gan)}</b></td><td class="num">${pct(m.gan, m.vend)}</td></tr>`; }).join('')}</tbody>
     </table></div></div>` : ''}`;
   $('#vpdf').onclick = () => {
-    const cab = [{ t: 'Producto' }, { t: 'Litros granel', n: 1 }, { t: 'Cajas x12', n: 1 }, { t: 'Litros total', n: 1 }, { t: 'Vendido ($)', n: 1 }, { t: 'Costo Bs ($)', n: 1 }, { t: 'Ganancia ($)', n: 1 }, { t: 'Margen', n: 1 }];
+    const cab = [{ t: 'Producto' }, { t: 'Litros granel', n: 1 }, { t: 'Cajas x12', n: 1 }, { t: 'Litros total', n: 1 }, { t: 'Vendido Bs ($)', n: 1 }, { t: 'Costo Bs ($)', n: 1 }, { t: 'Ganancia ($)', n: 1 }, { t: 'Margen', n: 1 }];
     const usadas = filas.filter(f => f.c.litros || f.c.vend);
-    let h = `<div class="rp-kpi"><div><small>Litros vendidos</small><b>${lit(T.litros)}</b></div><div><small>Vendido</small><b>${fmt$(T.vend)}</b></div><div><small>Costo Bs ($)</small><b>${fmt$(T.costo)}</b></div><div><small>Ganancia</small><b>${fmt$(T.gan)} · ${pct(T.gan, T.vend)}</b></div></div>`;
+    let h = `<div class="rp-kpi"><div><small>Litros vendidos</small><b>${lit(T.litros)}</b></div><div><small>Vendido Bs ($)</small><b>${fmt$(T.vend)}</b></div><div><small>Costo Bs ($)</small><b>${fmt$(T.costo)}</b></div><div><small>Ganancia</small><b>${fmt$(T.gan)} · ${pct(T.gan, T.vend)}</b></div></div>`;
     h += `<h2 style="text-transform:capitalize">${nomMes(mesDate)}</h2>` + rpTabla(cab, (usadas.length ? usadas : filas).map(({ p, c }) => [`<b>${esc(p.nombre)}</b>`, c.lg ? fmtN(c.lg) : '', c.cj ? fmtN(c.cj) : '', c.litros ? lit(c.litros) : '', c.vend ? fmt$(c.vend) : '', c.costo ? fmt$(c.costo) : '', c.vend || c.costo ? fmt$(c.gan) : '', c.vend ? pct(c.gan, c.vend) : '']),
       ['<b>Total</b>', '', '', `<b>${lit(T.litros)}</b>`, `<b>${fmt$(T.vend)}</b>`, `<b>${fmt$(T.costo)}</b>`, `<b>${fmt$(T.gan)}</b>`, `<b>${pct(T.gan, T.vend)}</b>`]);
     if (Object.keys(meses).length) h += `<h2>Resumen por mes</h2>` + rpTabla([{ t: 'Mes' }, { t: 'Litros', n: 1 }, { t: 'Vendido', n: 1 }, { t: 'Costo', n: 1 }, { t: 'Ganancia', n: 1 }, { t: 'Margen', n: 1 }],
@@ -1200,7 +1200,7 @@ function exportarCostos() {
     let h = `<div class="rp-kpi"><div><small>Diferencial Bs / $</small><b>${fmtN(C.ajuste)}%</b></div><div><small>Envasado por caja</small><b>${fmt$(12 * costoEnvase(), 2)}</b></div><div><small>Productos con receta</small><b>${prods.filter(p => costoLitro(p)).length} de ${prods.length}</b></div></div>`;
     if (sel.includes('precios')) {
       const fila = (p, c, v, d) => { const g = v != null && c ? v - c * k : null; return [`<b>${esc(p.nombre)}</b>`, c ? fmt$(c, d) : '—', c ? fmt$(c * k, d) : '—', v != null ? fmt$(v, d) : '', g != null ? fmt$(g, d) : '', g != null ? pct(g, v) : '']; };
-      const cab = [{ t: 'Producto' }, { t: 'Costo ($)', n: 1 }, { t: 'Costo Bs ($)', n: 1 }, { t: 'Precio de venta ($)', n: 1 }, { t: 'Ganancia ($)', n: 1 }, { t: 'Margen', n: 1 }];
+      const cab = [{ t: 'Producto' }, { t: 'Costo ($)', n: 1 }, { t: 'Costo Bs ($)', n: 1 }, { t: 'Precio venta Bs ($)', n: 1 }, { t: 'Ganancia ($)', n: 1 }, { t: 'Margen', n: 1 }];
       h += `<h2>Recarga · por litro</h2>` + rpTabla(cab, prods.map(p => fila(p, costoLitro(p), p.precio_granel != null ? Number(p.precio_granel) : null, 3)));
       h += `<h2>Envasado · caja x12</h2>` + rpTabla(cab, prods.map(p => fila(p, costoLitro(p) ? costoCaja(p) : 0, p.precio_caja != null ? Number(p.precio_caja) : null, 2)));
       h += `<p class="rp-nota">La materia prima se paga en $ y se vende en Bs: la ganancia se mide contra el Costo Bs ($): costo + ${fmtN(C.ajuste)}% de diferencial.</p>`;
