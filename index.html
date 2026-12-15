@@ -227,7 +227,7 @@ async function start() {
   if (error) { app.innerHTML = `<main><div class="err">${esc(errMsg(error))}</div><button class="btn" onclick="location.reload()">Reintentar</button></main>`; return; }
   if (!data || !data.activo) { await sb.auth.signOut(); return showLogin('Este usuario no tiene acceso al despacho.'); }
   me = data;
-  if (me.rol === 'admin') showAdmin(); else if (me.rol === 'cargador') showCargador(); else showVigilante();
+  if (me.rol === 'admin') showAdmin(); else if (me.rol === 'cargador') showCargador(); else if (me.rol === 'visor') showVisor(); else showVigilante();
 }
 
 function showLogin(msg) {
@@ -305,6 +305,30 @@ const enPanel = () => me.rol === 'admin' && $('#am');
 function montar(body, sub) {
   if (enPanel()) $('#am').innerHTML = body;
   else app.innerHTML = header(sub || me.nombre) + `<main>${body}${me.rol === 'vigilante' ? pieSalir() : ''}</main>`;
+}
+
+// ---------- VISOR (solo mira las notas despachadas) ----------
+let vf = { desde: null, hasta: null };
+async function showVisor() { vf = { desde: hoyISO(), hasta: hoyISO() }; renderVisor(); }
+function renderVisor() {
+  montar(`<div class="card"><h2>Notas despachadas</h2>
+    <div class="row"><div><label>Desde</label><input type="date" id="vs_d" value="${vf.desde}" max="${hoyISO()}"></div>
+    <div><label>Hasta</label><input type="date" id="vs_h" value="${vf.hasta}" max="${hoyISO()}"></div></div></div>
+    <div class="card"><div id="vs_l" class="muted">Cargando…</div></div>
+    ${pieSalir()}`, me.nombre + ' · Solo lectura');
+  $('#vs_d').onchange = $('#vs_h').onchange = () => { vf.desde = $('#vs_d').value; vf.hasta = $('#vs_h').value; cargarVisor(); };
+  cargarVisor();
+}
+async function cargarVisor() {
+  const el = $('#vs_l'); if (!el) return;
+  if (!vf.desde || !vf.hasta || vf.desde > vf.hasta) { el.textContent = 'Revisa las fechas.'; return; }
+  el.textContent = 'Cargando…';
+  const { data, error } = await sb.rpc('ed_visor_despachos', { p_desde: vf.desde, p_hasta: vf.hasta });
+  if (error) { el.innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+  if (!data.length) { el.textContent = 'No hay notas despachadas en esas fechas.'; return; }
+  el.className = '';
+  el.innerHTML = data.map(d => `<div class="mini"><div><b>Nota ${d.nota}</b> · ${esc(d.cliente || '—')}<br><span class="muted">${ENTREGA[d.entrega] || ''} · ${esc(d.recibido_por)}</span></div><div style="text-align:right;white-space:nowrap" class="muted">${fmtFecha(d.created_at)}</div></div>`).join('') +
+    `<div class="tot"><span>${data.length} nota(s) despachada(s)</span></div>`;
 }
 
 // ---------- CARGAR NOTAS (Janeth y admin) ----------
@@ -1243,7 +1267,7 @@ function exportarCostos() {
 }
 
 // ----- Ajustes -----
-const ROL = { admin: 'Administrador', vigilante: 'Vigilante', cargador: 'Carga notas' };
+const ROL = { admin: 'Administrador', vigilante: 'Vigilante', cargador: 'Carga notas', visor: 'Visor (solo ve notas)' };
 async function tabAjustes() {
   $('#am').innerHTML = `
     <div class="card"><h2>Crear usuario</h2>
@@ -1251,7 +1275,7 @@ async function tabAjustes() {
       <label>Usuario para entrar</label><input id="nu_usr" autocapitalize="none" autocomplete="off" placeholder="Ej: jose  (sin espacios ni acentos)">
       <label>Clave</label><input id="nu_pw" autocomplete="off" placeholder="Mínimo 4 (ej: 4 números)">
       <label>Tipo</label>
-      <div class="seg" id="nu_rol"><button type="button" data-r="vigilante" class="on">Vigilante</button><button type="button" data-r="admin">Administrador</button></div>
+      <div class="seg" id="nu_rol"><button type="button" data-r="vigilante" class="on">Vigilante</button><button type="button" data-r="visor">Visor</button><button type="button" data-r="admin">Administrador</button></div>
       <p class="muted" id="nu_ayuda">Solo despacha: foto, nota, cliente, monto y quién se la llevó. No ve el panel.</p>
       <button class="btn big" id="nu_btn">Crear usuario</button>
       <div id="nu_res"></div>
@@ -1264,7 +1288,7 @@ async function tabAjustes() {
   document.querySelectorAll('#nu_rol button').forEach(b => b.onclick = () => {
     rol = b.dataset.r;
     document.querySelectorAll('#nu_rol button').forEach(x => x.classList.toggle('on', x === b));
-    $('#nu_ayuda').textContent = ({ admin: 'Ve todo el panel: notas, despachos, montos, y puede crear usuarios.', cargador: 'Solo carga notas (número, cliente y monto). No despacha ni ve el panel.', vigilante: 'Solo despacha: foto, nota, cliente, monto y quién se la llevó. No ve el panel.' })[rol];
+    $('#nu_ayuda').textContent = ({ admin: 'Ve todo el panel: notas, despachos, montos, y puede crear usuarios.', cargador: 'Solo carga notas (número, cliente y monto). No despacha ni ve el panel.', vigilante: 'Solo despacha: foto, nota, cliente, monto y quién se la llevó. No ve el panel.', visor: 'Solo ve las notas despachadas (nota, cliente, delivery o retiro, quién se la llevó). No despacha, no carga y no ve montos.' })[rol];
   });
   $('#nu_btn').onclick = async () => {
     const nom = $('#nu_nom').value.trim(), usr = $('#nu_usr').value.trim().toLowerCase(), pw = $('#nu_pw').value;
