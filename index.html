@@ -308,7 +308,7 @@ function montar(body, sub) {
 }
 
 // ---------- VISOR (solo mira las notas despachadas) ----------
-let vf = { desde: null, hasta: null };
+let vf = { desde: null, hasta: null }, vdata = [];
 async function showVisor() { vf = { desde: hoyISO(), hasta: hoyISO() }; renderVisor(); }
 function renderVisor() {
   montar(`<div class="card"><h2>Notas despachadas</h2>
@@ -327,8 +327,15 @@ async function cargarVisor() {
   if (error) { el.innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
   if (!data.length) { el.textContent = 'No hay notas despachadas en esas fechas.'; return; }
   el.className = '';
-  el.innerHTML = data.map(d => `<div class="mini"><div><b>Nota ${d.nota}</b> · ${esc(d.cliente || '—')}<br><span class="muted">${ENTREGA[d.entrega] || ''} · ${esc(d.recibido_por)}</span></div><div style="text-align:right;white-space:nowrap" class="muted">${fmtFecha(d.created_at)}</div></div>`).join('') +
-    `<div class="tot"><span>${data.length} nota(s) despachada(s)</span></div>`;
+  vdata = data;
+  el.innerHTML = data.map((d, i) => `<div class="mini" data-vi="${i}" style="cursor:pointer"><div><b>Nota ${d.nota}</b> · ${esc(d.cliente || '—')}<br><span class="muted">${ENTREGA[d.entrega] || ''} · ${esc(d.recibido_por)}${d.foto ? ' · 📷' : ''}</span></div><div style="text-align:right;white-space:nowrap"><b>${fmtMonto(d.monto)}</b><br><span class="muted">${fmtFecha(d.created_at)}</span></div></div>`).join('') +
+    `<div class="tot"><span>${data.length} nota(s) despachada(s)</span><span>${totalesTxt(data)}</span></div>`;
+  el.querySelectorAll('[data-vi]').forEach(r => r.onclick = () => {
+    const d = vdata[+r.dataset.vi];
+    const m = modal(`<h3>Nota ${d.nota}</h3><p class="muted" style="margin:0 0 8px">${esc(d.cliente || '—')} · ${fmtMonto(d.monto)}<br>${ENTREGA[d.entrega] || ''} · ${esc(d.recibido_por)} · ${fmtFecha(d.created_at)}</p><div id="vfoto" class="muted">${d.foto ? 'Cargando foto…' : 'Sin foto'}</div><button class="btn sec" style="margin-top:12px" id="vcerrar">Cerrar</button>`);
+    m.querySelector('#vcerrar').onclick = () => m.remove();
+    if (d.foto) urlFoto(d.foto).then(u => { const f = m.querySelector('#vfoto'); if (f) f.innerHTML = u ? `<a href="${u}" target="_blank" rel="noopener"><img class="foto-prev" src="${u}" alt="Nota ${d.nota}"></a>` : 'No se pudo cargar la foto'; });
+  });
 }
 
 // ---------- CARGAR NOTAS (Janeth y admin) ----------
@@ -1288,7 +1295,7 @@ async function tabAjustes() {
   document.querySelectorAll('#nu_rol button').forEach(b => b.onclick = () => {
     rol = b.dataset.r;
     document.querySelectorAll('#nu_rol button').forEach(x => x.classList.toggle('on', x === b));
-    $('#nu_ayuda').textContent = ({ admin: 'Ve todo el panel: notas, despachos, montos, y puede crear usuarios.', cargador: 'Solo carga notas (número, cliente y monto). No despacha ni ve el panel.', vigilante: 'Solo despacha: foto, nota, cliente, monto y quién se la llevó. No ve el panel.', visor: 'Solo ve las notas despachadas (nota, cliente, delivery o retiro, quién se la llevó). No despacha, no carga y no ve montos.' })[rol];
+    $('#nu_ayuda').textContent = ({ admin: 'Ve todo el panel: notas, despachos, montos, y puede crear usuarios.', cargador: 'Solo carga notas (número, cliente y monto). No despacha ni ve el panel.', vigilante: 'Solo despacha: foto, nota, cliente, monto y quién se la llevó. No ve el panel.', visor: 'Solo mira las notas despachadas (nota, cliente, monto, foto, delivery o retiro, quién se la llevó). No despacha, no carga notas y no ve el panel.' })[rol];
   });
   $('#nu_btn').onclick = async () => {
     const nom = $('#nu_nom').value.trim(), usr = $('#nu_usr').value.trim().toLowerCase(), pw = $('#nu_pw').value;
