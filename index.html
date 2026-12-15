@@ -318,7 +318,7 @@ function renderVisor() {
     <label style="margin-top:10px">Buscar nota o cliente (en todas las fechas)</label>
     <input type="search" id="vs_q" inputmode="search" placeholder="Ej: 1234 o nombre del cliente" value="${esc(vf.q || '')}"></div>
     <div class="card"><div id="vs_l" class="muted">Cargando…</div></div>
-    ${pieSalir()}`, me.nombre + ' · Solo lectura');
+    ${pieSalir()}`, me.nombre);
   $('#vs_d').onchange = $('#vs_h').onchange = () => { vf.desde = $('#vs_d').value; vf.hasta = $('#vs_h').value; vf.q = ''; $('#vs_q').value = ''; cargarVisor(); };
   const diaVisor = off => { const d = new Date(Date.now() - off * 864e5).toLocaleDateString('en-CA', { timeZone: TZ }); vf.desde = vf.hasta = d; vf.q = ''; $('#vs_d').value = $('#vs_h').value = d; $('#vs_q').value = ''; cargarVisor(); };
   $('#vs_hoy').onclick = () => diaVisor(0); $('#vs_ayer').onclick = () => diaVisor(1);
