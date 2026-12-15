@@ -308,24 +308,34 @@ function montar(body, sub) {
 }
 
 // ---------- VISOR (solo mira las notas despachadas) ----------
-let vf = { desde: null, hasta: null }, vdata = [];
-async function showVisor() { vf = { desde: hoyISO(), hasta: hoyISO() }; renderVisor(); }
+let vf = { desde: null, hasta: null, q: '' }, vdata = [];
+async function showVisor() { vf = { desde: hoyISO(), hasta: hoyISO(), q: '' }; renderVisor(); }
 function renderVisor() {
   montar(`<div class="card"><h2>Notas despachadas</h2>
     <div class="row"><div><label>Desde</label><input type="date" id="vs_d" value="${vf.desde}" max="${hoyISO()}"></div>
-    <div><label>Hasta</label><input type="date" id="vs_h" value="${vf.hasta}" max="${hoyISO()}"></div></div></div>
+    <div><label>Hasta</label><input type="date" id="vs_h" value="${vf.hasta}" max="${hoyISO()}"></div></div>
+    <div class="row" style="margin-top:8px"><button type="button" class="btn sec" id="vs_hoy">Hoy</button><button type="button" class="btn sec" id="vs_ayer">Ayer</button></div>
+    <label style="margin-top:10px">Buscar nota o cliente (en todas las fechas)</label>
+    <input type="search" id="vs_q" inputmode="search" placeholder="Ej: 1234 o nombre del cliente" value="${esc(vf.q || '')}"></div>
     <div class="card"><div id="vs_l" class="muted">Cargando…</div></div>
     ${pieSalir()}`, me.nombre + ' · Solo lectura');
-  $('#vs_d').onchange = $('#vs_h').onchange = () => { vf.desde = $('#vs_d').value; vf.hasta = $('#vs_h').value; cargarVisor(); };
+  $('#vs_d').onchange = $('#vs_h').onchange = () => { vf.desde = $('#vs_d').value; vf.hasta = $('#vs_h').value; vf.q = ''; $('#vs_q').value = ''; cargarVisor(); };
+  const diaVisor = off => { const d = new Date(Date.now() - off * 864e5).toLocaleDateString('en-CA', { timeZone: TZ }); vf.desde = vf.hasta = d; vf.q = ''; $('#vs_d').value = $('#vs_h').value = d; $('#vs_q').value = ''; cargarVisor(); };
+  $('#vs_hoy').onclick = () => diaVisor(0); $('#vs_ayer').onclick = () => diaVisor(1);
+  let tq; $('#vs_q').oninput = () => { clearTimeout(tq); tq = setTimeout(() => { vf.q = $('#vs_q').value.trim(); cargarVisor(); }, 350); };
   cargarVisor();
 }
 async function cargarVisor() {
   const el = $('#vs_l'); if (!el) return;
-  if (!vf.desde || !vf.hasta || vf.desde > vf.hasta) { el.textContent = 'Revisa las fechas.'; return; }
+  const q = (vf.q || '').toLowerCase();
+  if (!q && (!vf.desde || !vf.hasta || vf.desde > vf.hasta)) { el.textContent = 'Revisa las fechas.'; return; }
   el.textContent = 'Cargando…';
-  const { data, error } = await sb.rpc('ed_visor_despachos', { p_desde: vf.desde, p_hasta: vf.hasta });
+  const seq = vf.seq = (vf.seq || 0) + 1;
+  const { data: raw, error } = await sb.rpc('ed_visor_despachos', q ? { p_desde: '2020-01-01', p_hasta: hoyISO() } : { p_desde: vf.desde, p_hasta: vf.hasta });
+  if (seq !== vf.seq) return;
   if (error) { el.innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
-  if (!data.length) { el.textContent = 'No hay notas despachadas en esas fechas.'; return; }
+  const data = q ? raw.filter(d => String(d.nota).toLowerCase().includes(q) || (d.cliente || '').toLowerCase().includes(q)) : raw;
+  if (!data.length) { el.className = 'muted'; el.textContent = q ? 'No encontré esa nota o cliente.' : 'No hay notas despachadas en esas fechas.'; return; }
   el.className = '';
   vdata = data;
   el.innerHTML = data.map((d, i) => `<div class="mini" data-vi="${i}" style="cursor:pointer"><div><b>Nota ${d.nota}</b> · ${esc(d.cliente || '—')}<br><span class="muted">${ENTREGA[d.entrega] || ''} · ${esc(d.recibido_por)}${d.foto ? ' · 📷' : ''}</span></div><div style="text-align:right;white-space:nowrap"><b>${fmtMonto(d.monto)}</b><br><span class="muted">${fmtFecha(d.created_at)}</span></div></div>`).join('') +
