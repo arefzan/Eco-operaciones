@@ -705,7 +705,7 @@ async function tabClientes() {
     const vis = lista.filter(x => !q || nrm(x.cliente).includes(q));
     $('#clist').innerHTML = vis.length ? `<div class="xl"><table><thead><tr><th></th><th>Cliente</th><th class="num">Despachos</th><th class="num">Monto</th><th>Último</th></tr></thead><tbody>${vis.map(x => `<tr data-c="${esc(x.cliente)}">
       <td><input type="checkbox" class="ck" ${cliSel.has(x.cliente) ? 'checked' : ''} style="width:22px;height:22px"></td>
-      <td><b class="ver" style="cursor:pointer">${esc(x.cliente)}</b> <button class="btn sec sm ren" style="padding:4px 10px;margin-left:6px">✏️ Editar</button></td><td class="num">${x.despachos}</td><td class="num">${fmtMonto(x.total)}</td><td>${x.ultimo ? fmtFecha(x.ultimo) : ''}</td></tr>`).join('')}</tbody>
+      <td><b class="ver" style="cursor:pointer">${esc(x.cliente)}</b> <span class="ren" title="Editar nombre" style="cursor:pointer;opacity:.4;margin-left:8px;font-size:14px;padding:6px">✏️</span></td><td class="num">${x.despachos}</td><td class="num">${fmtMonto(x.total)}</td><td>${x.ultimo ? fmtFecha(x.ultimo) : ''}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td></td><td>${vis.length} clientes</td><td class="num">${vis.reduce((a, x) => a + Number(x.despachos), 0)}</td><td class="num">${fmtMonto(vis.reduce((a, x) => a + Number(x.total), 0))}</td><td></td></tr></tfoot></table></div>` : '<div class="card muted">No hay clientes con ese nombre.</div>';
     $('#clist').querySelectorAll('tr[data-c]').forEach(tr => {
       const c = tr.dataset.c;
@@ -760,7 +760,7 @@ function renombrarCliente(c) {
 async function verCliente(c) {
   const { data, error } = await sb.from('ed_despachos').select('*').eq('cliente', c).order('created_at', { ascending: false }).limit(2000);
   if (error) return toast(errMsg(error));
-  const m = modal(`<div class="row" style="align-items:flex-start"><h2 style="flex:3">${esc(c)}</h2><button class="btn sec sm" style="flex:0" id="cren">✏️</button><button class="btn sec sm" style="flex:0" id="cx">Cerrar</button></div>
+  const m = modal(`<div class="row" style="align-items:flex-start"><h2 style="flex:3">${esc(c)}</h2><span id="cren" title="Editar nombre" style="cursor:pointer;opacity:.4;font-size:15px;padding:6px">✏️</span><button class="btn sec sm" style="flex:0" id="cx">Cerrar</button></div>
     <div class="row" style="margin-bottom:10px"><div class="card" style="margin:0"><div class="muted">Despachos</div><b style="font-size:22px">${data.length}</b></div><div class="card" style="margin:0"><div class="muted">Monto</div><b style="font-size:20px">${totalesTxt(data)}</b></div></div>
     ${data.length ? `<div class="xl"><table><thead><tr><th>Fecha</th><th class="num">Nota</th><th class="num">Monto</th><th>Entrega</th><th>Se la llevó</th></tr></thead><tbody>${data.map(d => `<tr data-id="${d.id}" style="cursor:pointer"><td>${fmtFecha(d.created_at)}</td><td class="num"><b>${d.nota}</b></td><td class="num">${fmtMonto(d.monto, d.moneda)}</td><td>${ENTREGA[d.entrega] || ''}</td><td>${esc(d.recibido_por || '')}</td></tr>`).join('')}</tbody></table></div><p class="muted">Toca una fila para ver la foto.</p>` : '<p class="muted">Este cliente tiene notas cargadas pero todavía no ha salido nada.</p>'}`);
   m.querySelector('#cx').onclick = () => m.remove();
