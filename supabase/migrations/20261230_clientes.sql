@@ -1,0 +1,1 @@
+-- Resumen de clientes y unificación (solo admin). Ver migración aplicada eco_clientes_resumen_unificar.
